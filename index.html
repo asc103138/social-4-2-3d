@@ -1,0 +1,3172 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>社會 4-2：傳統的節慶 — 雙主角 3D 沉浸式劇情體驗</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: none;
+  }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none;
+    background: #0a101d;
+    font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+    color: #f6efe2;
+  }
+  #glcanvas { display: block; width: 100%; height: 100%; }
+
+  /* ===== 啟動封面 ===== */
+  #launch-screen {
+    position: fixed; inset: 0; z-index: 60;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 18px; overflow-y: auto; touch-action: pan-y;
+    background: radial-gradient(circle at 50% 25%, rgba(64, 34, 42, 0.95), rgba(10, 14, 26, 0.98));
+    text-align: center;
+  }
+  #launch-screen.hidden { display: none; }
+  .launch-badge {
+    font-size: 13px; letter-spacing: 2px; color: #ffd479;
+    border: 1px solid rgba(255, 212, 121, 0.5);
+    padding: 4px 14px; border-radius: 999px; margin-bottom: 10px;
+    background: rgba(255, 212, 121, 0.12);
+  }
+  .launch-title {
+    font-size: clamp(24px, 4.2vw, 38px); font-weight: 800; letter-spacing: 2px;
+    color: #fff6e5; text-shadow: 0 4px 20px rgba(245, 130, 65, 0.5); margin-bottom: 10px;
+  }
+  .launch-intro {
+    max-width: 630px; font-size: clamp(13.5px, 2vw, 15.5px); line-height: 1.75;
+    color: #f0e6d6; margin-bottom: 12px; background: rgba(18, 24, 40, 0.82);
+    border-left: 4px solid #f59e42; padding: 11px 16px; border-radius: 0 12px 12px 0; text-align: left;
+  }
+  .resume-box {
+    max-width: 630px; width: 100%; margin-bottom: 14px;
+    background: rgba(20, 34, 58, 0.88); border: 1.5px solid rgba(126, 232, 250, 0.45);
+    border-radius: 14px; padding: 11px 14px; text-align: left;
+  }
+  .resume-title { font-size: 14px; font-weight: 800; color: #7ee8fa; margin-bottom: 7px; }
+  .resume-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .resume-input {
+    flex: 1; min-width: 170px; padding: 8px 12px; border-radius: 999px;
+    border: 1px solid rgba(255, 212, 121, 0.55); background: #0a1220; color: #fff;
+    font-size: 14px; user-select: text; -webkit-user-select: text; touch-action: auto;
+  }
+  #resume-status { font-size: 13px; color: #ffe5a3; margin-top: 7px; line-height: 1.5; min-height: 18px; }
+  #resume-actions { display: none; gap: 8px; margin-top: 9px; flex-wrap: wrap; }
+  .btn-primary {
+    cursor: pointer; border: none; padding: 11px 24px; font-size: 15.5px; font-weight: 800;
+    letter-spacing: 0.8px; color: #1f1408;
+    background: linear-gradient(135deg, #ffe08a, #e88b35);
+    border-radius: 999px; box-shadow: 0 8px 24px rgba(232, 139, 53, 0.45);
+  }
+  .btn-primary:active { transform: scale(0.96); }
+  .btn-secondary {
+    cursor: pointer; border: 1px solid rgba(255, 212, 121, 0.55); padding: 8px 15px;
+    font-size: 13.5px; font-weight: 700; color: #ffe8b5;
+    background: rgba(255, 212, 121, 0.14); border-radius: 999px;
+  }
+  .action-btn {
+    cursor: pointer; border: none; padding: 7px 14px; border-radius: 999px;
+    font-size: 13px; font-weight: 800; color: #1b1307;
+    background: linear-gradient(135deg, #ffe08a, #f29d38);
+  }
+  .action-btn.blue { background: linear-gradient(135deg, #8ef6ff, #3ab5d8); color: #06212b; }
+  .action-btn.green { background: linear-gradient(135deg, #8ef7bc, #34b575); color: #052616; }
+  .action-btn.purple { background: linear-gradient(135deg, #d7b4ff, #9b66e8); color: #1c0836; }
+
+  /* ===== 上方精簡劇情 HUD ===== */
+  #hud {
+    position: fixed; top: 10px; left: 10px; right: 10px; z-index: 25;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    pointer-events: none; gap: 8px; flex-wrap: wrap;
+  }
+  .hud-card {
+    background: rgba(12, 18, 30, 0.82); backdrop-filter: blur(6px);
+    border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 12px;
+    padding: 8px 12px; font-size: 13px; line-height: 1.45; pointer-events: auto;
+  }
+  .role-badge {
+    display: inline-block; padding: 2px 9px; border-radius: 999px;
+    font-size: 12px; font-weight: 800; background: #e85d4a; color: #fff;
+  }
+  .role-badge.min { background: #2ca58d; }
+  .role-badge.dual { background: linear-gradient(90deg, #e85d4a, #2ca58d); }
+  .story-progress {
+    display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap;
+  }
+  .sp-chip {
+    font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2); color: #b9c8e0;
+  }
+  .sp-chip.done { background: rgba(46,160,100,0.28); border-color: #60d394; color: #c7ffe0; }
+  .sp-chip.now { background: rgba(255,212,121,0.32); border-color: #ffd479; color: #fff7dc; box-shadow: 0 0 8px rgba(255,212,121,0.5); }
+  .act-switch-row { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 5px; }
+  .act-btn {
+    cursor: pointer; font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.24); background: rgba(255,255,255,0.08); color: #dce7f7;
+  }
+  .act-btn.active { background: #ffd479; color: #1f1408; border-color: #ffd479; }
+
+  /* ===== 核心：3D 畫面內常駐 RPG 劇本演出欄 ===== */
+  #story-dock {
+    position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 30;
+    width: min(860px, 95vw); display: none;
+    background: linear-gradient(180deg, rgba(16, 24, 42, 0.94), rgba(10, 15, 28, 0.96));
+    border: 2px solid rgba(255, 212, 121, 0.65); border-radius: 18px;
+    padding: 13px 16px; box-shadow: 0 14px 40px rgba(0,0,0,0.68);
+    pointer-events: auto;
+  }
+  #story-dock.flashback {
+    border-color: #ffcf56;
+    background: linear-gradient(180deg, rgba(56, 38, 16, 0.95), rgba(22, 18, 12, 0.97));
+    box-shadow: 0 0 34px rgba(255, 206, 86, 0.45);
+  }
+  .dock-top {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 6px; flex-wrap: wrap;
+  }
+  .speaker-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 12px; border-radius: 999px; font-size: 13px; font-weight: 800;
+    background: rgba(255, 212, 121, 0.22); color: #ffe08a; border: 1px solid rgba(255,212,121,0.5);
+  }
+  .speaker-pill.mem { background: rgba(255, 196, 61, 0.3); color: #fff0b8; border-color: #ffd479; }
+  .speaker-pill.min { background: rgba(44, 165, 141, 0.3); color: #9cfce5; border-color: #5eead4; }
+  .dock-chapter { font-size: 12px; color: #9fc5f8; font-weight: 700; }
+  #dock-text {
+    font-size: clamp(14px, 2vw, 15.5px); line-height: 1.65; color: #f8f2e6;
+    margin-bottom: 10px;
+  }
+  #dock-compare {
+    display: none; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px;
+  }
+  @media (max-width: 580px) { #dock-compare { grid-template-columns: 1fr; } }
+  .cmp-box {
+    background: rgba(0,0,0,0.34); border-radius: 10px; padding: 7px 10px;
+    border: 1px solid rgba(255,255,255,0.16); font-size: 12.5px; line-height: 1.5;
+  }
+  .cmp-box b { color: #ffd479; }
+  #dock-choices {
+    display: flex; flex-direction: column; gap: 7px; margin-bottom: 8px;
+  }
+  .dock-choice-btn {
+    cursor: pointer; text-align: left; padding: 9px 13px; border-radius: 11px;
+    border: 1.5px solid rgba(255,255,255,0.22); background: rgba(255,255,255,0.07);
+    color: #fff8ea; font-size: 13.5px; font-weight: 700; line-height: 1.45;
+  }
+  .dock-choice-btn:hover { border-color: #ffd479; background: rgba(255,212,121,0.18); }
+  .dock-choice-btn.ok { border-color: #60d394; background: rgba(46,160,100,0.28); }
+  .dock-choice-btn.err { border-color: #ff7b7b; background: rgba(210,70,70,0.28); }
+  #dock-feedback {
+    display: none; padding: 8px 11px; border-radius: 10px; font-size: 13px;
+    line-height: 1.5; margin-bottom: 8px; font-weight: 700;
+  }
+  #dock-feedback.ok {
+    display: block; background: linear-gradient(135deg, rgba(24, 52, 74, 0.95), rgba(14, 30, 48, 0.96));
+    border: 1px solid rgba(255, 212, 121, 0.45); border-left: 5px solid #ffd479;
+    border-radius: 4px 12px 12px 4px; padding: 11px 14px; color: #fff8e7; font-weight: 500;
+  }
+  #dock-feedback.err { display: block; background: rgba(210,70,70,0.26); border: 1px solid #ff8b7b; color: #ffe4e0; }
+  .dock-actions {
+    display: flex; gap: 8px; justify-content: space-between; align-items: center; flex-wrap: wrap;
+  }
+
+  /* ===== 18 秒電影級 3D 空拍前導動畫遮罩 ===== */
+  #intro-overlay {
+    position: fixed; inset: 0; z-index: 50; display: none; pointer-events: none;
+  }
+  #intro-overlay.active { display: block; }
+  .cine-bar {
+    position: fixed; left: 0; right: 0; height: 11vh; background: #05070e;
+    transition: transform 1.8s cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 52;
+  }
+  #cine-top { top: 0; transform: translateY(0); }
+  #cine-bottom { bottom: 0; transform: translateY(0); }
+  #intro-overlay.retreat #cine-top { transform: translateY(-100%); }
+  #intro-overlay.retreat #cine-bottom { transform: translateY(100%); }
+  #intro-mute-btn {
+    position: fixed; top: 14px; right: 16px; z-index: 55; pointer-events: auto;
+    cursor: pointer; border: 1px solid rgba(255, 212, 121, 0.55);
+    background: rgba(12, 18, 32, 0.82); color: #ffe8b5;
+    padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 700;
+  }
+  #intro-caption-wrap {
+    position: fixed; bottom: 13vh; left: 50%; transform: translateX(-50%);
+    z-index: 54; width: min(760px, 92vw); text-align: center;
+    transition: opacity 0.55s ease;
+  }
+  #intro-kicker {
+    display: inline-block; font-size: 12.5px; letter-spacing: 2.5px; font-weight: 800;
+    color: #ffd479; background: rgba(12, 18, 32, 0.72);
+    border: 1px solid rgba(255, 212, 121, 0.45); padding: 3px 12px;
+    border-radius: 999px; margin-bottom: 8px;
+  }
+  #intro-subtitle {
+    font-size: clamp(17px, 2.7vw, 24px); font-weight: 800; line-height: 1.55;
+    color: #fffaf0; text-shadow: 0 3px 16px rgba(0, 0, 0, 0.92);
+    background: rgba(8, 12, 24, 0.62); padding: 10px 18px; border-radius: 14px;
+    backdrop-filter: blur(4px);
+  }
+  #intro-progress-track {
+    position: fixed; bottom: 0; left: 0; right: 0; height: 4px; z-index: 55;
+    background: rgba(255, 255, 255, 0.16);
+  }
+  #intro-progress-fill {
+    height: 100%; width: 0%; background: linear-gradient(90deg, #ffd479, #f58b38, #5eead4);
+    transition: width 0.12s linear;
+  }
+
+  /* 暖金色記憶閃回全畫面波紋層 */
+  #flashback-vignette {
+    position: fixed; inset: 0; z-index: 22; pointer-events: none; opacity: 0;
+    background: radial-gradient(circle at center, transparent 42%, rgba(255, 196, 61, 0.45) 100%);
+    transition: opacity 0.45s ease;
+  }
+  #flashback-vignette.on { opacity: 1; }
+
+  #toast-hint {
+    position: fixed; top: 96px; left: 50%; transform: translateX(-50%); z-index: 45;
+    background: rgba(24, 38, 62, 0.96); border: 1.5px solid #7ee8fa; color: #e8fbff;
+    padding: 8px 18px; border-radius: 999px; font-size: 13.5px; font-weight: 700;
+    pointer-events: none; opacity: 0; transition: opacity 0.25s ease;
+    max-width: 92vw; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,0.55);
+  }
+  #toast-hint.show { opacity: 1; }
+  #toast-hint.warn { background: rgba(110, 26, 26, 0.96); border-color: #ff8e72; color: #fff1eb; }
+
+  /* ===== 彈窗（圖板放大 / 跨年轉生 / 12 格心智圖 / 煙火勳章） ===== */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 70; display: none;
+    align-items: center; justify-content: center; padding: 14px;
+    background: rgba(6, 10, 20, 0.85); backdrop-filter: blur(6px);
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    width: min(760px, 96vw); max-height: 90vh; overflow-y: auto; touch-action: pan-y;
+    background: linear-gradient(180deg, #162138, #0f1728);
+    border: 1.5px solid rgba(255, 212, 121, 0.55); border-radius: 18px;
+    padding: 20px 22px; box-shadow: 0 18px 50px rgba(0,0,0,0.65); color: #f6efe2;
+  }
+  .modal-card * { user-select: text; -webkit-user-select: text; touch-action: auto; }
+  .modal-header {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    border-bottom: 1px solid rgba(255,255,255,0.14); padding-bottom: 10px; margin-bottom: 12px;
+  }
+  .modal-close {
+    cursor: pointer; border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.08);
+    color: #fff; border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 700;
+  }
+  #hd-board-img { width: 100%; border-radius: 12px; border: 1.5px solid rgba(255,212,121,0.5); display: block; margin-bottom: 10px; }
+
+  #transition-modal .modal-card {
+    text-align: center;
+    background: radial-gradient(circle at 50% 25%, #3f2b12, #10182a 75%);
+    border-color: #ffd479;
+  }
+  .story-box {
+    background: rgba(255,255,255,0.06); border-left: 4px solid #ffd479;
+    padding: 12px 14px; border-radius: 0 12px 12px 0; line-height: 1.75; font-size: 14.5px;
+    margin-bottom: 12px; text-align: left;
+  }
+
+  /* 經典中央放射狀 SVG 曲線心智圖（溫暖米白手繪筆記本風） */
+  #mindmap-modal .modal-card {
+    width: min(1160px, 98vw); max-height: 94vh;
+    background: #fbf6ea; color: #2b241c; border-color: #d9a04c;
+  }
+  #mindmap-modal .modal-header { border-bottom-color: rgba(120, 90, 50, 0.22); }
+  #mindmap-modal .modal-close { background: #e8dcc6; color: #3a2b1c; border-color: #c9b593; }
+  .mm-toolbar {
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+    background: #f2e8d5; padding: 9px 12px; border-radius: 12px; margin-bottom: 10px;
+    border: 1px solid #dccba8;
+  }
+  .mm-toolbar .resume-input { background: #fffdf7; color: #2b241c; border-color: #c9a66b; }
+  .mm-toolbar .btn-secondary { background: #fff8ea; color: #5c3d18; border-color: #c9a66b; }
+  .mm-zoom-bar {
+    display: flex; gap: 6px; align-items: center; margin-left: auto;
+  }
+  .mm-canvas-viewport {
+    position: relative; width: 100%; height: min(64vh, 580px);
+    overflow: auto; border-radius: 14px; border: 2px solid #d6c39e;
+    background:
+      radial-gradient(rgba(160, 130, 85, 0.14) 1px, transparent 1px) 0 0 / 22px 22px,
+      linear-gradient(180deg, #fffcf3, #f8f0df);
+    box-shadow: inset 0 2px 10px rgba(120, 90, 40, 0.08);
+  }
+  #mm-stage {
+    position: relative; width: 1440px; height: 920px; transform-origin: 0 0;
+    transition: transform 0.2s ease;
+  }
+  #mm-svg { position: absolute; inset: 0; width: 1440px; height: 920px; pointer-events: none; }
+  .mm-center-node {
+    position: absolute; left: 720px; top: 430px; transform: translate(-50%, -50%);
+    width: 280px; padding: 18px 20px; border-radius: 999px; text-align: center;
+    background: linear-gradient(135deg, #fff2c6, #f7c768);
+    border: 4px solid #b86c16; color: #3d2105; font-weight: 900; font-size: 24px;
+    box-shadow: 0 8px 22px rgba(184, 108, 22, 0.28); z-index: 4;
+  }
+  .mm-main-node {
+    position: absolute; transform: translate(-50%, -50%);
+    padding: 10px 18px; border-radius: 999px; font-size: 18px; font-weight: 900;
+    color: #fff; box-shadow: 0 4px 12px rgba(0,0,0,0.16); z-index: 3; white-space: nowrap;
+  }
+  .mm-main-node.b1 { background: #1f8a75; border: 2px solid #135e4f; }
+  .mm-main-node.b2 { background: #c93b2b; border: 2px solid #8f2216; }
+  .mm-main-node.b3 { background: #c98a1c; border: 2px solid #8f5d0a; }
+  .mm-leaf {
+    position: absolute; transform: translate(-50%, -50%);
+    width: 295px; padding: 11px 14px; border-radius: 14px; cursor: pointer;
+    background: #fffdf7; border: 2.5px dashed #b9a98e; color: #2b241c;
+    box-shadow: 0 3px 10px rgba(80, 60, 30, 0.12); z-index: 3;
+    transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+  }
+  .mm-leaf:hover { transform: translate(-50%, -50%) scale(1.04); box-shadow: 0 6px 18px rgba(80, 60, 30, 0.24); }
+  .mm-leaf.ok.b1 { border: 3px solid #1f8a75; background: #edfcf7; }
+  .mm-leaf.ok.b2 { border: 3px solid #c93b2b; background: #fff2f0; }
+  .mm-leaf.ok.b3 { border: 3px solid #c98a1c; background: #fff9e6; }
+  .mm-leaf-title { font-size: 16.5px; font-weight: 900; color: #2e1f0e; margin-bottom: 5px; display:flex; justify-content:space-between; gap:6px; line-height: 1.3; }
+  .mm-leaf-preview {
+    font-size: 15px; color: #4f4130; line-height: 1.45; font-weight: 600;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  /* 點擊節點浮出的大編輯卡 */
+  #mm-editor-overlay {
+    position: fixed; inset: 0; z-index: 85; display: none;
+    align-items: center; justify-content: center; padding: 16px;
+    background: rgba(20, 16, 10, 0.65); backdrop-filter: blur(4px);
+  }
+  #mm-editor-overlay.open { display: flex; }
+  .mm-editor-card {
+    width: min(620px, 95vw); background: #fffcf4; color: #2b241c;
+    border: 2.5px solid #c98a1c; border-radius: 18px; padding: 20px 22px;
+    box-shadow: 0 18px 46px rgba(0,0,0,0.45);
+  }
+  .mm-editor-card * { user-select: text; -webkit-user-select: text; touch-action: auto; }
+  .mm-editor-textarea {
+    width: 100%; min-height: 135px; border-radius: 10px; padding: 12px 14px;
+    border: 2px solid #d4bfa0; background: #ffffff; color: #1f1912;
+    font-size: 17px; line-height: 1.65; font-family: inherit; resize: vertical; margin: 10px 0;
+  }
+
+  /* 每幕結尾複習對照表與快問快答閃卡 */
+  .rv-table {
+    width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 13px;
+  }
+  .rv-table th, .rv-table td {
+    border: 1px solid rgba(255,255,255,0.16); padding: 7px 9px; text-align: left; vertical-align: middle;
+  }
+  .rv-table th { background: rgba(255,212,121,0.18); color: #ffe08a; font-weight: 800; }
+  .rv-table tr:nth-child(even) td { background: rgba(255,255,255,0.03); }
+  .cal-badge {
+    display: inline-block; font-size: 11px; font-weight: 800; padding: 1px 7px;
+    border-radius: 999px; margin-right: 4px; white-space: nowrap;
+  }
+  .cal-solar { background: rgba(56, 189, 248, 0.25); color: #7ee8fa; border: 1px solid #38bdf8; }
+  .cal-lunar { background: rgba(248, 113, 113, 0.25); color: #ffb4a8; border: 1px solid #f87171; }
+  .rv-masked {
+    display: inline-block; padding: 2px 9px; border-radius: 8px;
+    background: rgba(255, 212, 121, 0.2); border: 1.5px dashed #ffd479;
+    color: #ffe08a; font-weight: 800;
+  }
+  .rv-revealed {
+    display: inline-block; padding: 2px 8px; border-radius: 8px;
+    background: rgba(46, 160, 100, 0.28); border: 1.5px solid #60d394;
+    color: #d8ffea; font-weight: 800;
+  }
+  .rv-flashcard {
+    background: rgba(12, 20, 38, 0.86); border: 1.5px solid rgba(126, 232, 250, 0.5);
+    border-radius: 14px; padding: 12px 14px; margin-top: 8px;
+  }
+  .rv-opt {
+    display: block; width: 100%; text-align: left; cursor: pointer;
+    margin-top: 7px; padding: 8px 12px; border-radius: 10px;
+    border: 1.5px solid rgba(255,255,255,0.22); background: rgba(255,255,255,0.06);
+    color: #fff8ea; font-size: 13.5px; font-weight: 700;
+  }
+  .rv-opt:hover { border-color: #ffd479; background: rgba(255,212,121,0.16); }
+  .rv-opt.ok { border-color: #60d394; background: rgba(46,160,100,0.28); }
+  .rv-opt.err { border-color: #ff7b7b; background: rgba(210,70,70,0.28); }
+
+  #badge-canvas {
+    width: 100%; max-width: 640px; height: 340px; border-radius: 14px;
+    border: 2px solid #ffd479; display: block; margin: 10px auto; background: #090f20;
+  }
+</style>
+</head>
+<body>
+<canvas id="glcanvas"></canvas>
+<div id="flashback-vignette"></div>
+
+<!-- 18 秒電影級 3D 空拍前導動畫層（強制完整播放，無跳過鈕，僅附靜音開關） -->
+<div id="intro-overlay">
+  <div id="cine-top" class="cine-bar"></div>
+  <div id="cine-bottom" class="cine-bar"></div>
+  <button id="intro-mute-btn">🔊 配樂與旁白：開</button>
+  <div id="intro-caption-wrap">
+    <div id="intro-kicker">康軒四上社會 4-2《傳統的節慶》序曲</div>
+    <div id="intro-subtitle">同一片家鄉的土地，乘載著不同的節慶記憶……</div>
+  </div>
+  <div id="intro-progress-track"><div id="intro-progress-fill"></div></div>
+</div>
+
+<!-- 啟動封面 -->
+<div id="launch-screen">
+  <div class="launch-badge">康軒四上社會 4-2《傳統的節慶》P.80–85 ＋ 習作 P.28–31</div>
+  <h1 class="launch-title">🏮 傳統的節慶：活在劇本裡的雙文化之旅</h1>
+  <div class="launch-intro">
+    <b>🎬 本單元為「3D 互動劇本演出」——你將直接化身主角走進故事裡：</b><br>
+    • <b>第一幕《小漢的一年》</b>：跟著阿公與家人，從除夕圍爐、初一拜年、元宵猜燈謎、清明掃墓、端午划龍舟、中元放水燈到中秋賞月，<b>親手完成每個節慶動作</b>，天色與場景會隨著時間變化！<br>
+    • <b>第二幕《小民的部落記憶》</b>：跨年轉生為原住民孩子<b>小民</b>，由長老帶路體驗 5 大祭典；<b>上輩子「小漢的記憶」會在關鍵時刻閃回</b>，你必須做出正確的雙文化調適抉擇！<br>
+    • <b>第三幕《雙主角百萬小學堂》</b>：<b>小漢與小民同台登場</b>，自選主角站上搶答席挑戰 6 題習作題，過關解鎖 <b>12 格逐字課文心智圖</b>與<b>煙火勳章</b>！
+  </div>
+
+  <div class="resume-box">
+    <div class="resume-title">📌 4年3班 跨堂紀錄查詢（輸入座號或帳號，例如 05 或 40305）</div>
+    <div class="resume-row">
+      <input id="student-id-input" class="resume-input" type="text" placeholder="請輸入座號或帳號（如 05 或 40305）">
+      <button id="btn-check-resume" class="btn-secondary">🔍 查詢進度</button>
+    </div>
+    <div id="resume-status">尚未查詢；可直接按下方按鈕進入第一幕劇本！</div>
+    <div id="resume-actions">
+      <button id="btn-resume-badge" class="action-btn purple" style="display:none;">🎆 重溫雙主角煙火慶典勳章</button>
+      <button id="btn-resume-mm" class="action-btn green" style="display:none;">🧠 續寫／檢視 12 格心智圖</button>
+      <button id="btn-resume-quiz" class="action-btn blue" style="display:none;">🏆 直接進第三幕百萬小學堂</button>
+    </div>
+  </div>
+
+  <button id="btn-start" class="btn-primary">🎬 開始第一幕劇本：小漢的一年</button>
+</div>
+
+<!-- 上方 HUD -->
+<div id="hud" style="display:none;">
+  <div class="hud-card" style="max-width:600px;">
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+      <span id="hud-role-badge" class="role-badge">主角：小漢（漢人）</span>
+      <strong id="hud-act-title">第一幕：小漢的一年（P.82–84）</strong>
+    </div>
+    <div id="story-progress" class="story-progress"></div>
+  </div>
+  <div class="hud-card">
+    <div id="hud-student-label" style="font-size:12px; color:#7ee8fa; font-weight:700;">訪客模式</div>
+    <div class="act-switch-row">
+      <button id="btn-act-1" class="act-btn active">第1幕 小漢</button>
+      <button id="btn-act-2" class="act-btn">第2幕 小民</button>
+      <button id="btn-act-3" class="act-btn">第3幕 小學堂</button>
+      <button id="btn-hud-mute" class="act-btn">🔊 音效</button>
+      <button id="btn-open-mm-hud" class="act-btn" style="display:none; background:#2ea064; color:#fff; border-color:#60d394;">🧠 心智圖</button>
+      <button id="btn-open-badge-hud" class="act-btn" style="display:none; background:#8b5cf6; color:#fff; border-color:#c4b5fd;">🎆 勳章</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast-hint"></div>
+
+<!-- 核心：3D 畫面內常駐 RPG 劇本演出欄 -->
+<div id="story-dock">
+  <div class="dock-top">
+    <span id="dock-speaker" class="speaker-pill">🏮 小漢</span>
+    <span id="dock-chapter" class="dock-chapter">第一幕・第 1 場</span>
+  </div>
+  <div id="dock-text"></div>
+  <div id="dock-compare">
+    <div class="cmp-box" id="cmp-han"></div>
+    <div class="cmp-box" id="cmp-min"></div>
+  </div>
+  <div id="dock-choices"></div>
+  <div id="dock-feedback"></div>
+  <div class="dock-actions">
+    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+      <button id="dock-btn-board" class="btn-secondary" style="padding:6px 12px; font-size:12.5px;">🖼️ 放大課本圖板</button>
+      <button id="dock-btn-look" class="btn-secondary" style="padding:6px 12px; font-size:12.5px; display:none;">👀 轉頭看習作展板</button>
+    </div>
+    <button id="dock-btn-next" class="btn-primary" style="padding:8px 20px; font-size:14px;">繼續劇情 ▶</button>
+  </div>
+</div>
+
+<!-- 高解析圖板放大檢視彈窗 -->
+<div id="board-modal" class="modal-backdrop">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2 id="board-modal-title" style="font-size:18px;">🖼️ 課本高解析圖板</h2>
+      <button class="modal-close" onclick="closeModal('board-modal')">✕ 關閉</button>
+    </div>
+    <img id="hd-board-img" alt="高解析課本圖板">
+    <div style="text-align:right;">
+      <button class="btn-primary" onclick="closeModal('board-modal')">回到劇情現場</button>
+    </div>
+  </div>
+</div>
+
+<!-- 第一幕 → 第二幕 時光流轉跨年轉生過場 -->
+<div id="transition-modal" class="modal-backdrop">
+  <div class="modal-card">
+    <div class="launch-badge">⏳ 時光流轉・跨年轉生</div>
+    <h2 style="font-size:24px; color:#ffe08a; margin:8px 0 12px;">從「小漢」醒來成為「小民」</h2>
+    <div class="story-box">
+      中秋夜的滿月灑下溫暖金光，小漢剛親手走完漢人農閒節慶的一整年，在庭院微風中慢慢閉上眼睛……<br><br>
+      跨年的鐘聲響起！等你再次睜開雙眼，眼前是一片青山環繞的原住民族部落——你轉生成為了部落孩子<b>「小民」</b>！<br><br>
+      神奇的是，你腦海裡還清清楚楚留著<b>「上輩子身為小漢的節慶記憶」</b>。接下來，部落長老正等著帶你體驗 5 大祭典，遇到文化不同時，記得好好調適喔！
+    </div>
+    <button id="btn-go-act2" class="btn-primary">🪶 睜開雙眼：進入第二幕《小民的部落記憶》</button>
+  </div>
+</div>
+
+<!-- 12 格逐字課文中央放射狀心智圖（溫暖米白手繪筆記本風） -->
+<div id="mindmap-modal" class="modal-backdrop">
+  <div class="modal-card">
+    <div class="modal-header">
+      <div>
+        <span class="launch-badge" style="margin:0; color:#8f5610; border-color:#c98a1c; background:#fff2cf;">課本 P.80–85 逐字逐句心智圖</span>
+        <h2 style="margin-top:4px; font-size:20px; color:#3d2508;">🧠 社會 4-2《傳統的節慶》放射狀心智圖</h2>
+      </div>
+      <button class="modal-close" onclick="closeModal('mindmap-modal')">✕ 返回 3D 舞台</button>
+    </div>
+    <div class="mm-toolbar">
+      <label style="font-size:13px; font-weight:800;">座號/帳號：</label>
+      <input id="mm-user-id" class="resume-input" style="max-width:165px; padding:6px 10px;" placeholder="例：05 或 40305">
+      <span id="mm-progress-text" style="font-size:13.5px; font-weight:900; color:#b85814;">已完成 0 / 12 格</span>
+      <button id="btn-mm-save-draft" class="btn-secondary">💾 暫存草稿</button>
+      <button id="btn-mm-all-review" class="btn-secondary">📋 複習三幕重點總表</button>
+      <button id="btn-mm-submit" class="btn-primary" style="padding:7px 16px; font-size:13.5px;">🚀 檢查並繳交心智圖</button>
+      <div class="mm-zoom-bar">
+        <button id="btn-mm-zout" class="btn-secondary" style="padding:5px 10px;">➖ 縮小</button>
+        <button id="btn-mm-zfit" class="btn-secondary" style="padding:5px 10px;">🎯 全覽</button>
+        <button id="btn-mm-zin" class="btn-secondary" style="padding:5px 10px;">➕ 放大</button>
+      </div>
+    </div>
+    <div id="mm-status-msg" style="font-size:13px; color:#5e4628; margin-bottom:8px; font-weight:700;">
+      👆 點擊心智圖上任一個分支節點，即可開啟大編輯卡對照課本 P.80–85 逐字填寫；完成 12 格繳交後即頒發「雙主角煙火慶典勳章」！
+    </div>
+    <div id="mm-viewport" class="mm-canvas-viewport">
+      <div id="mm-stage">
+        <svg id="mm-svg" viewBox="0 0 1440 920"></svg>
+        <div id="mm-nodes-layer"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 心智圖節點大編輯卡 -->
+<div id="mm-editor-overlay">
+  <div class="mm-editor-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+      <h3 id="mm-ed-title" style="font-size:20px; color:#8f3218;">節點標題</h3>
+      <button class="modal-close" style="background:#e8dcc6; color:#3a2b1c;" onclick="closeMindMapEditor()">✕ 關閉</button>
+    </div>
+    <div id="mm-ed-hint" style="font-size:15.5px; color:#453523; background:#f5ecd8; padding:10px 13px; border-radius:10px; margin-top:8px; line-height:1.6;"></div>
+    <textarea id="mm-ed-textarea" class="mm-editor-textarea" placeholder="請翻開社會課本，逐字逐句寫下本節重點..."></textarea>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+      <span id="mm-ed-status" style="font-size:13px; font-weight:800; color:#8f5610;"></span>
+      <button id="mm-ed-save" class="btn-primary" style="padding:8px 20px; font-size:14px;">✅ 寫入心智圖分支</button>
+    </div>
+  </div>
+</div>
+
+<!-- 每幕結尾快問快答複習彈窗 -->
+<div id="act-review-modal" class="modal-backdrop">
+  <div class="modal-card" style="width:min(880px,97vw);">
+    <div class="modal-header">
+      <div>
+        <span id="rv-badge" class="launch-badge" style="margin:0;">第一幕結尾複習</span>
+        <h2 id="rv-title" style="margin-top:4px; font-size:20px; color:#ffe08a;">📋 本幕節慶時間與目的複習</h2>
+      </div>
+      <span id="rv-progress" style="font-size:13.5px; font-weight:800; color:#7ee8fa;">閃卡進度 0 / 4</span>
+    </div>
+    <div style="overflow-x:auto;">
+      <table class="rv-table" id="rv-table"></table>
+    </div>
+    <div id="rv-flashcard" class="rv-flashcard">
+      <div id="rv-q-tag" style="font-size:12px; color:#7ee8fa; font-weight:800; margin-bottom:4px;"></div>
+      <div id="rv-q-text" style="font-size:15px; font-weight:800; color:#fff8ea; margin-bottom:6px;"></div>
+      <div id="rv-opts"></div>
+      <div id="rv-fb" style="margin-top:8px; font-size:13px; font-weight:700; min-height:20px;"></div>
+    </div>
+    <div id="rv-pass-box" style="display:none; text-align:center; padding:12px 0 4px;">
+      <div style="font-size:34px;">🏅✨</div>
+      <div id="rv-pass-msg" style="font-size:15.5px; font-weight:800; color:#8ef7dc; margin:6px 0 12px;"></div>
+      <button id="rv-btn-continue" class="btn-primary">繼續下一階段 ▶</button>
+    </div>
+  </div>
+</div>
+
+<!-- 心智圖隨時對照：三幕完整重點總表彈窗 -->
+<div id="all-review-modal" class="modal-backdrop" style="z-index:88;">
+  <div class="modal-card" style="width:min(920px,97vw);">
+    <div class="modal-header">
+      <h2 style="font-size:19px; color:#ffe08a;">📋 社會 4-2 三幕節慶重點總表（族群・時間・目的）</h2>
+      <button class="modal-close" onclick="closeModal('all-review-modal')">✕ 關閉回心智圖</button>
+    </div>
+    <div id="all-review-body"></div>
+  </div>
+</div>
+
+<!-- 雙主角煙火慶典勳章 -->
+<div id="badge-modal" class="modal-backdrop">
+  <div class="modal-card" style="text-align:center;">
+    <div class="modal-header">
+      <h2 style="font-size:20px; color:#ffe08a;">🎆 雙主角煙火慶典勳章</h2>
+      <button class="modal-close" onclick="closeModal('badge-modal')">✕ 關閉</button>
+    </div>
+    <p id="badge-subtitle" style="font-size:14px; color:#d9e8ff; margin-bottom:6px;">恭喜完成 4-2 全三幕劇本體驗、百萬小學堂與 12 格心智圖！</p>
+    <canvas id="badge-canvas" width="640" height="340"></canvas>
+    <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:12px;">
+      <button class="btn-secondary" onclick="closeModal('badge-modal'); startAct3();">🏆 再玩一次百萬小學堂</button>
+      <button class="btn-primary" onclick="closeModal('badge-modal')">返回 3D 慶典舞台</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+// =============================================================================
+// 1. 4年3班座號對照表 & GAS 設定
+// =============================================================================
+const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbxAlT0eq_oQDQ2mMKR-doI_E-utLGRu7NAPQHGsCX-TLo4UyI12yhc4pVMAYv5396Lx/exec";
+const STORAGE_KEY_PREFIX = "social42_v2_";
+
+const ACCOUNT_SEAT_MAP = {
+  "359991":"4年3班 01號 (40301)","112-112003":"4年3班 01號 (40301)","40301":"4年3班 01號 (40301)","1":"4年3班 01號 (40301)","01":"4年3班 01號 (40301)",
+  "344351":"4年3班 02號 (40302)","112-112029":"4年3班 02號 (40302)","40302":"4年3班 02號 (40302)","2":"4年3班 02號 (40302)","02":"4年3班 02號 (40302)",
+  "976225":"4年3班 03號 (40303)","112-112111":"4年3班 03號 (40303)","40303":"4年3班 03號 (40303)","3":"4年3班 03號 (40303)","03":"4年3班 03號 (40303)",
+  "548271":"4年3班 04號 (40304)","112-112191":"4年3班 04號 (40304)","40304":"4年3班 04號 (40304)","4":"4年3班 04號 (40304)","04":"4年3班 04號 (40304)",
+  "735831":"4年3班 05號 (40305)","112-112084":"4年3班 05號 (40305)","40305":"4年3班 05號 (40305)","5":"4年3班 05號 (40305)","05":"4年3班 05號 (40305)",
+  "588430":"4年3班 06號 (40306)","112-112085":"4年3班 06號 (40306)","40306":"4年3班 06號 (40306)","6":"4年3班 06號 (40306)","06":"4年3班 06號 (40306)",
+  "854580":"4年3班 07號 (40307)","112-112224":"4年3班 07號 (40307)","40307":"4年3班 07號 (40307)","7":"4年3班 07號 (40307)","07":"4年3班 07號 (40307)",
+  "533272":"4年3班 08號 (40308)","112-112033":"4年3班 08號 (40308)","40308":"4年3班 08號 (40308)","8":"4年3班 08號 (40308)","08":"4年3班 08號 (40308)",
+  "086025":"4年3班 09號 (40309)","112-112088":"4年3班 09號 (40309)","40309":"4年3班 09號 (40309)","9":"4年3班 09號 (40309)","09":"4年3班 09號 (40309)",
+  "553023":"4年3班 10號 (40310)","112-112060":"4年3班 10號 (40310)","40310":"4年3班 10號 (40310)","10":"4年3班 10號 (40310)",
+  "972137":"4年3班 11號 (40311)","112-112115":"4年3班 11號 (40311)","40311":"4年3班 11號 (40311)","11":"4年3班 11號 (40311)",
+  "585099":"4年3班 12號 (40312)","112-112169":"4年3班 12號 (40312)","40312":"4年3班 12號 (40312)","12":"4年3班 12號 (40312)",
+  "189573":"4年3班 13號 (40313)","112-112037":"4年3班 13號 (40313)","40313":"4年3班 13號 (40313)","13":"4年3班 13號 (40313)",
+  "786339":"4年3班 14號 (40314)","112-112146":"4年3班 14號 (40314)","40314":"4年3班 14號 (40314)","14":"4年3班 14號 (40314)",
+  "799530":"4年3班 15號 (40315)","112-112015":"4年3班 15號 (40315)","40315":"4年3班 15號 (40315)","15":"4年3班 15號 (40315)",
+  "593180":"4年3班 16號 (40316)","112-112016":"4年3班 16號 (40316)","40316":"4年3班 16號 (40316)","16":"4年3班 16號 (40316)",
+  "356249":"4年3班 17號 (40317)","112-112097":"4年3班 17號 (40317)","40317":"4年3班 17號 (40317)","17":"4年3班 17號 (40317)",
+  "577547":"4年3班 18號 (40318)","112-112204":"4年3班 18號 (40318)","40318":"4年3班 18號 (40318)","18":"4年3班 18號 (40318)",
+  "561382":"4年3班 19號 (40319)","112-112125":"4年3班 19號 (40319)","40319":"4年3班 19號 (40319)","19":"4年3班 19號 (40319)",
+  "890861":"4年3班 20號 (40320)","112-112205":"4年3班 20號 (40320)","40320":"4年3班 20號 (40320)","20":"4年3班 20號 (40320)",
+  "365962":"4年3班 21號 (40321)","112-112070":"4年3班 21號 (40321)","40321":"4年3班 21號 (40321)","21":"4年3班 21號 (40321)",
+  "372424":"4年3班 22號 (40322)","112-112050":"4年3班 22號 (40322)","40322":"4年3班 22號 (40322)","22":"4年3班 22號 (40322)",
+  "194665":"4年3班 23號 (40323)","112-112078":"4年3班 23號 (40323)","40323":"4年3班 23號 (40323)","23":"4年3班 23號 (40323)",
+  "098586":"4年3班 24號 (40324)","112-112025":"4年3班 24號 (40324)","40324":"4年3班 24號 (40324)","24":"4年3班 24號 (40324)",
+  "394375":"4年3班 25號 (40325)","112-112185":"4年3班 25號 (40325)","40325":"4年3班 25號 (40325)","25":"4年3班 25號 (40325)",
+  "532259":"4年3班 26號 (40326)","112-112187":"4年3班 26號 (40326)","40326":"4年3班 26號 (40326)","26":"4年3班 26號 (40326)",
+  "339489":"4年3班 27號 (40327)","112-112214":"4年3班 27號 (40327)","40327":"4年3班 27號 (40327)","27":"4年3班 27號 (40327)",
+  "276252":"4年3班 28號 (40328)","112-112237":"4年3班 28號 (40328)","40328":"4年3班 28號 (40328)","28":"4年3班 28號 (40328)"
+};
+
+function resolveSeatLabel(rawId) {
+  const s = String(rawId || "").trim().toLowerCase().replace(/@st\.tc\.edu\.tw$/i, "");
+  if (!s) return "訪客模式";
+  if (ACCOUNT_SEAT_MAP[s]) return ACCOUNT_SEAT_MAP[s];
+  if (/^\d{1,5}$/.test(s)) {
+    const p6 = ("000000" + s).slice(-6);
+    if (ACCOUNT_SEAT_MAP[p6]) return ACCOUNT_SEAT_MAP[p6];
+  }
+  return "座號/帳號：" + s;
+}
+
+// =============================================================================
+// 2. 三幕沉浸式劇本腳本（每幕拆成生動場景步驟：自動運鏡 + 天色變化 + 親手互動）
+// =============================================================================
+const ACT1_SCENES = [
+  {
+    id: "a1_chuxi", short: "①除夕", title: "① 除夕（農曆 12/30 或 29｜P.82）",
+    sky: [0.18, 0.14, 0.24], tint: [1.0, 0.88, 0.74],
+    cam: { x: -2.2, y: 1.75, z: -0.6, yaw: 0.0, pitch: -0.06 },
+    boardLines: ["① 除夕（農曆 12/30 或 29）", "課本 P.82｜漢人利用農閒時間舉辦節慶", "• 農曆十二月的最後一天", "• 與家人圍爐團圓吃年夜飯", "• 發壓歲錢：祝福平安、健康長大"],
+    speaker: "👴 阿公（三合院正廳）",
+    intro: "「小漢快進來！農事忙完進入<b>農閒時間</b>了，今晚是農曆十二月最後一天——<b>除夕</b>！紅春聯都貼好了，快坐到圓桌旁一起<b>圍爐團圓</b>吧！」",
+    actionPrompt: "請替小漢做出除夕的行動：",
+    choices: [
+      { label: "🍲 坐下圍爐團圓，雙手向阿公領取「壓歲錢」", ok: true, fx: "chuxi",
+        reply: "👴 阿公笑呵呵遞給你紅包：「好乖！壓歲錢祝福你新的一年<b>平安、健康長大</b>！明早大年初一我們還要去拜年祈福喔！」" },
+      { label: "🚣 跑去河邊划龍舟", ok: false,
+        reply: "🏮 小漢搔搔頭：「哎呀，划龍舟是農曆五月五日端午節的習俗啦！除夕應該跟家人圍爐團圓才對！」" }
+    ]
+  },
+  {
+    id: "a1_chunjie", short: "②春節", title: "② 春節（農曆 1/1｜P.82）",
+    sky: [0.42, 0.64, 0.88], tint: [1.0, 0.96, 0.88],
+    cam: { x: 3.6, y: 1.75, z: -0.9, yaw: -0.18, pitch: -0.04 },
+    boardLines: ["② 春節（農曆 1 月 1 日）", "課本 P.82｜農曆新年開始", "• 農曆新年的第一天", "• 到親友家互相拜年", "• 到寺廟上香祈求新的一年平安順利"],
+    speaker: "🏮 小漢（大年初一清晨）",
+    intro: "天亮了！鞭炮聲響起，今天是農曆 1 月 1 日<b>春節</b>！我換上喜氣的唐裝，跟著爸媽來到紅柱飛簷的寺廟前，還遇到了來拜年的親友！",
+    actionPrompt: "大年初一要做什麼呢？",
+    choices: [
+      { label: "🌼 去山坡墓地掃墓", ok: false,
+        reply: "🏮 小漢連忙搖手：「掃墓祭祖是國曆四月清明節的事喔！春節要開開心心拜年和祈福！」" },
+      { label: "🙏 向親友拱手拜年，並在寺廟香爐祈求新年平安順利", ok: true, fx: "chunjie",
+        reply: "🏮 小漢雙手合十，金香爐亮起溫暖光芒：「恭喜發財！祈求新的一年全家<b>平安順利</b>！」" }
+    ]
+  },
+  {
+    id: "a1_yuanxiao", short: "③元宵", title: "③ 元宵節（農曆 1/15｜P.82）",
+    sky: [0.09, 0.13, 0.28], tint: [0.95, 0.90, 1.0],
+    cam: { x: 4.9, y: 1.8, z: -0.2, yaw: -1.55, pitch: 0.04 },
+    boardLines: ["③ 元宵節（農曆 1 月 15 日）", "課本 P.82｜春節慶祝尾聲", "• 春節慶祝活動的尾聲", "• 各地舉辦熱鬧的燈會", "• 習俗：賞花燈、猜燈謎、吃元宵"],
+    speaker: "🏮 燈會攤位老闆",
+    intro: "轉眼到了農曆 1 月 15 日<b>元宵節</b>——春節慶祝活動的尾聲！牌樓下掛滿花燈。老闆笑著問：「小漢，答對這道燈謎就請你吃熱呼呼的<b>元宵</b>：哪一個節慶是春節尾聲、大家一起賞花燈？」",
+    actionPrompt: "幫小漢現場猜燈謎：",
+    choices: [
+      { label: "🏮 回答「元宵節」，點亮花燈並品嘗元宵！", ok: true, fx: "yuanxiao",
+        reply: "✨ 牌樓花燈全數燦爛亮起！「答對了！小漢吃著甜甜的<b>元宵</b>，看著滿天燈火，真是太熱鬧了！」" },
+      { label: "🥮 回答「中秋節」", ok: false,
+        reply: "🏮 老闆笑說：「中秋節是農曆八月十五賞月吃月餅喔！再猜一次，農曆 1 月 15 日是哪一節？」" }
+    ]
+  },
+  {
+    id: "a1_qingming", short: "④清明", title: "④ 清明節（國曆 4/5 或 4、6｜P.83）",
+    sky: [0.46, 0.56, 0.64], tint: [0.94, 0.96, 0.98],
+    cam: { x: 4.5, y: 1.75, z: 4.6, yaw: -2.35, pitch: -0.06 },
+    boardLines: ["④ 清明節（國曆 4/5 或 4、6）", "課本 P.83｜追思親人、慎終追遠", "• 祭祀祖先與追思親人的日子", "• 到先人墓地掃墓祭祖", "• 表達懷念與感恩祖先的心意"],
+    speaker: "🏮 小漢（四月山坡墓園）",
+    intro: "春雨微涼，到了國曆 4 月 5 日左右的<b>清明節</b>。我跟著家人走上山坡來到先人墓地前，準備整理周遭雜草。",
+    actionPrompt: "請替小漢完成清明節的心意：",
+    choices: [
+      { label: "🧧 在墓碑前發壓歲錢", ok: false,
+        reply: "🏮 小漢輕聲說：「發壓歲錢是除夕圍爐的習俗喔，清明節主要是掃墓祭祖、追思親人！」" },
+      { label: "🌼 獻上鮮花並誠心掃墓祭祖，懷念與感恩祖先", ok: true, fx: "qingming",
+        reply: "🌼 墓前綻放出金黃花束！小漢深深一鞠躬：「謝謝祖先的庇佑，我們會一直<b>懷念與感恩祖先</b>。」" }
+    ]
+  },
+  {
+    id: "a1_duanwu", short: "⑤端午", title: "⑤ 端午節（農曆 5/5｜P.83）",
+    sky: [0.34, 0.66, 0.92], tint: [1.0, 0.98, 0.92],
+    cam: { x: 1.8, y: 2.45, z: 5.1, yaw: 3.02, pitch: -0.22 },
+    boardLines: ["⑤ 端午節（農曆 5 月 5 日）", "課本 P.83｜夏季防病祈福", "• 天氣炎熱易生蚊蟲與疾病", "• 配戴香包、門口插艾草祈求健康平安", "• 常見習俗：吃粽子、划龍舟"],
+    speaker: "🏮 小漢（夏日溪畔河岸）",
+    intro: "夏天到了！今天是農曆 5 月 5 日<b>端午節</b>，太陽好大、天氣炎熱容易生蚊蟲與疾病！河面上龍舟選手正等著開賽，岸邊也飄來粽葉香！",
+    actionPrompt: "幫小漢做好防病祈福並參與端午活動：",
+    choices: [
+      { label: "🌿 配戴香包、門口插艾草，吃粽子並大喊幫龍舟加油！", ok: true, fx: "duanwu",
+        reply: "🚣 嘿咻！嘿咻！河面上的<b>龍舟加速向前衝刺</b>啦！小漢戴著香包吃粽子，祈求夏天健康平安！" },
+      { label: "🕯️ 往河裡放水燈普渡孤魂", ok: false,
+        reply: "🏮 小漢提醒：「放水燈是農曆七月十五中元節的習俗喔！端午節要插艾草、戴香包、吃粽子和划龍舟！」" }
+    ]
+  },
+  {
+    id: "a1_zhongyuan", short: "⑥中元", title: "⑥ 中元節（農曆 7/15｜P.84）",
+    sky: [0.10, 0.16, 0.30], tint: [0.88, 0.92, 1.0],
+    cam: { x: -5.8, y: 1.85, z: 4.8, yaw: 2.95, pitch: -0.08 },
+    boardLines: ["⑥ 中元節（農曆 7 月 15 日）", "課本 P.84｜普渡亡靈・博愛精神", "• 祭拜孤魂、放水燈等普渡亡靈習俗", "• 基隆放水燈為著名活動", "• 傳達人們「博愛的精神」"],
+    speaker: "🏮 小漢（農曆七月十五傍晚）",
+    intro: "傍晚微風拂過河岸，今天是農曆 7 月 15 日<b>中元節</b>。普渡供桌已經擺好，手裡捧著一盞發光的水燈（就像著名的<b>基隆放水燈</b>）。",
+    actionPrompt: "請親手放入水燈並說出中元節的精神：",
+    choices: [
+      { label: "🧧 搶著拿供桌上的紅包", ok: false,
+        reply: "🏮 小漢搖搖頭：「中元節是祭拜孤魂、放水燈普渡亡靈，傳達博愛精神的日子喔！」" },
+      { label: "🕯️ 輕輕放下水燈漂向河心，傳達普渡亡靈的「博愛精神」", ok: true, fx: "zhongyuan",
+        reply: "✨ 發光的水燈緩緩漂向河面遠方！小漢體會到：祭拜孤魂、放水燈，正是傳達人們<b>博愛的精神</b>。" }
+    ]
+  },
+  {
+    id: "a1_zhongqiu", short: "⑦中秋", title: "⑦ 中秋節（農曆 8/15｜P.84）",
+    sky: [0.07, 0.10, 0.22], tint: [0.92, 0.94, 1.0],
+    cam: { x: -4.2, y: 1.8, z: -0.8, yaw: 1.55, pitch: 0.04 },
+    boardLines: ["⑦ 中秋節（農曆 8 月 15 日）", "課本 P.84｜月圓人團圓", "• 與家人團圓的日子", "• 一起賞月、吃月餅與柚子", "• 吃柚子有「保佑平安」的意思"],
+    speaker: "🏮 小漢（中秋明月夜）",
+    intro: "農曆 8 月 15 日<b>中秋節</b>到了！夜空升起又大又圓的明月，全家人在庭院圓桌旁準備好了月餅與大柚子。",
+    actionPrompt: "完成小漢今年最後一個節慶：",
+    choices: [
+      { label: "🥮 與家人一起賞月、吃月餅與柚子（保佑平安）", ok: true, fx: "zhongqiu",
+        reply: "🌕 月光灑滿三合院！小漢吃著象徵<b>保佑平安</b>的柚子，心滿意足地走完一年農閒節慶……眼皮漸漸沉重，一場奇妙的跨年轉生即將展開……" },
+      { label: "🌿 在月亮下插艾草驅蚊", ok: false,
+        reply: "🏮 小漢笑著說：「插艾草是端午節喔！中秋節要跟家人賞月、吃月餅與柚子保佑平安！」" }
+    ]
+  }
+];
+
+const ACT2_SCENES = [
+  {
+    id: "a2_thao", short: "①邵族播種祭", title: "① 邵族・播種祭（國曆 4 月｜P.80）",
+    sky: [0.40, 0.68, 0.88], tint: [1.0, 0.99, 0.94],
+    cam: { x: -4.8, y: 1.8, z: -1.2, yaw: 1.32, pitch: -0.08 },
+    boardLines: ["① 邵族・播種祭（國曆 4 月）", "課本 P.80｜祈求農事順利", "• 春季舉行，祈求作物順利成長、豐收", "• 習俗：讓「小朋友第一個播種」", "• 象徵：代表作物能健康的成長"],
+    speaker: "🌿 部落長老 ＋ 💭 前世記憶閃回",
+    intro: "長老笑著把一袋小米種子放進你手裡：「<b>小民</b>，春季 4 月<b>邵族播種祭</b>開始了，照習俗由你這位小朋友第一個播種！」<br>突然一陣暖金光芒閃過——<b>上輩子「小漢」的記憶浮現了！</b>",
+    hanMem: "🏮 小漢前世記憶：國曆 4 月我都在清明掃墓，而且田裡插秧播種都是大人先動手，為什麼這裡叫小朋友第一個播種？",
+    minNow: "🪶 小民當下情境：長老和族人正微笑看著我，等著我把第一把種子播進春天的田壟裡！",
+    choices: [
+      { label: "🌱 理解習俗「代表作物能健康的成長」，開心播下第一把種子！", ok: true, fx: "thao",
+        reply: "🌱 你撒下種子，田壟上立刻冒出翠綠嫩芽！長老點頭稱讚：「沒錯！讓小朋友第一個播種，正是祈求作物能像孩子一樣<b>健康成長、豐收</b>！」" },
+      { label: "🙅 拒絕播種：「大人做比較快，小孩不該第一個播種」", ok: false,
+        reply: "💭 長老溫柔提醒：「別被上輩子的習慣困住囉！在邵族文化裡，讓小朋友第一個播種是祝福作物健康成長的重要習俗，再試一次吧！」" }
+    ]
+  },
+  {
+    id: "a2_amis", short: "②阿美族豐年祭", title: "② 阿美族・豐年祭（國曆 7～9 月｜P.81）",
+    sky: [0.34, 0.62, 0.88], tint: [1.0, 0.96, 0.90],
+    cam: { x: 0.0, y: 2.0, z: 5.4, yaw: 0.0, pitch: -0.10 },
+    boardLines: ["② 阿美族・豐年祭（國曆 7～9 月）", "課本 P.81｜慶祝作物豐收", "• 透過祭典禮俗與傳統歌舞感謝上天恩賜", "• 歌舞是感恩作物豐收的表現", "• ⚠ 禮儀：外人沒有受到邀請，不可以隨意參與"],
+    speaker: "💭 前世記憶衝突（阿美族歌舞圓環外）",
+    intro: "國曆 7～9 月，廣場中央響起震撼的歌聲，族人正圍圈跳著<b>阿美族豐年祭</b>傳統歌舞感謝上天恩賜！<br>這時腦海裡<b>小漢的記憶</b>突然冒出來鼓動你：「好熱鬧喔！像漢人元宵燈會一樣直接衝進去一起跳吧！」",
+    hanMem: "🏮 小漢前世記憶：元宵燈會、端午看龍舟大家都自由加入湊熱鬧，直接走進圓圈應該沒關係吧？",
+    minNow: "🪶 小民當下情境：腳邊有一圈淡金色「禮儀界線」，這是神聖的豐年祭歌舞場！",
+    choices: [
+      { label: "💃 聽從小漢記憶，直接跨過界線衝進去跟著跳！", ok: false,
+        reply: "⚠️ 部落護衛溫柔把你請回界線外：「等等喔！豐年祭不是一般的熱鬧表演，<b>外人沒有受到邀請，不可以隨意參與</b>，我們要在界線外尊重觀賞！」" },
+      { label: "🙏 停在禮儀界線外尊重觀賞——外人沒有受到邀請，不可以隨意參與", ok: true, fx: "amis",
+        reply: "✨ 族人微笑向你點頭致意！你成功調適了前世記憶：阿美族豐年祭歌舞是感謝上天的神聖禮俗，<b>外人未受邀不可以隨意參與</b>！" }
+    ]
+  },
+  {
+    id: "a2_truku", short: "③太魯閣族感恩祭", title: "③ 太魯閣族・感恩祭（國曆 10 月｜P.81）",
+    sky: [0.52, 0.58, 0.72], tint: [1.0, 0.92, 0.82],
+    cam: { x: 4.8, y: 1.8, z: -1.2, yaw: -1.30, pitch: -0.08 },
+    boardLines: ["③ 太魯閣族・感恩祭（國曆 10 月）", "課本 P.81｜感謝祖靈庇佑", "• 感謝祖先庇佑五穀豐收，祈求明年豐收", "• 祭拜祖靈供品：豬肉、小米、玉米、地瓜", "• 結合紅白菱形傳統織紋文化"],
+    speaker: "🌿 太魯閣族長老 ＋ 💭 前世記憶閃回",
+    intro: "秋天 10 月到了<b>太魯閣族感恩祭</b>！長老請你幫忙把祭拜祖靈的供品擺上紅白菱紋祭壇，感謝祖先庇佑五穀豐收。<br><b>小漢的記憶</b>又跳出來了：「秋天慶祝不是要擺月餅和柚子嗎？」",
+    hanMem: "🏮 小漢前世記憶：漢人秋天中秋節，圓桌上擺的是月餅與柚子。",
+    minNow: "🪶 小民當下情境：這裡是太魯閣族感恩祭，要準備部落豐收的作物與供品祭拜祖靈！",
+    choices: [
+      { label: "🍖 親手將「豬肉、小米、玉米、地瓜」整齊擺上祖靈祭壇", ok: true, fx: "truku",
+        reply: "✨ 祭壇上亮起金色感恩光環！長老讚許：「完全正確！我們用<b>豬肉、小米、玉米、地瓜</b>感謝祖先庇佑，祈求明年繼續豐收！」" },
+      { label: "🥮 照小漢記憶擺上月餅與柚子", ok: false,
+        reply: "💭 長老微笑搖頭：「月餅和柚子是漢人中秋節的點心喔！看看課本 P.81 圖板，太魯閣族感恩祭準備的是哪四樣作物與供品呢？」" }
+    ]
+  },
+  {
+    id: "a2_puyuma", short: "④卑南族大獵祭", title: "④ 卑南族・大獵祭（國曆 12 月｜P.81）",
+    sky: [0.36, 0.50, 0.74], tint: [0.96, 0.94, 0.98],
+    cam: { x: 4.2, y: 1.85, z: 4.4, yaw: -2.42, pitch: -0.06 },
+    boardLines: ["④ 卑南族・大獵祭（國曆 12 月）", "課本 P.81｜傳承狩獵技巧", "• 長老帶領男子進行狩獵考驗", "• 結束後婦女、小孩迎接並戴上「花環」", "• 花環表達尊敬情誼，愈多層代表地位愈崇高"],
+    speaker: "🪶 卑南族婦女 ＋ 💭 前世記憶閃回",
+    intro: "冬天 12 月<b>卑南族大獵祭</b>，長老帶領男子完成狩獵考驗凱旋歸來！婦女把花環遞給小民：「快迎接地位最崇高的長老吧！」<br>看著眼前 1 層與 3 層花環架，<b>小漢的記憶</b>閃過：「歲末不是發紅包嗎？花環層數有什麼差別？」",
+    hanMem: "🏮 小漢前世記憶：冬天歲末除夕，我們用紅包壓歲錢表達祝福。",
+    minNow: "🪶 小民當下情境：卑南族用花環表達尊敬與情誼，且「愈多層代表地位愈崇高」！",
+    choices: [
+      { label: "🧧 改塞紅包壓歲錢，並拿 1 層花環給長老", ok: false,
+        reply: "💭 婦女溫柔提示：「在卑南族大獵祭，我們用花環迎接英雄，而且<b>愈多層代表地位愈崇高</b>，再選一次獻給長老吧！」" },
+      { label: "💐 獻上「3 層華麗花環」給長老——花環愈多層代表地位愈崇高！", ok: true, fx: "puyuma",
+        reply: "🎉 長老開心地戴上 3 層花環，迎賓門響起歡呼！你成功理解：花環代表尊敬與情誼，<b>愈多層代表地位愈崇高</b>！" }
+    ]
+  },
+  {
+    id: "a2_saisiyat", short: "⑤賽夏族祖靈祭", title: "⑤ 賽夏族・祖靈祭（族群對照｜P.85）",
+    sky: [0.24, 0.30, 0.46], tint: [1.0, 0.92, 0.84],
+    cam: { x: -4.0, y: 1.8, z: 4.6, yaw: 2.38, pitch: -0.06 },
+    boardLines: ["⑤ 賽夏族・祖靈祭（課本 P.85）", "族群祭祖對照｜敬畏感恩心意相同", "• 賽夏族供品：竹籤串豬肉、裝有酒的竹杯、糯米糕", "• 漢人祭祖：在家中神明廳祭拜祖先", "• 方式場所供品雖不同，敬畏感恩祈福心意相同"],
+    speaker: "✨ 雙重記憶共鳴（賽夏族祖靈祭場）",
+    intro: "最後一站來到<b>賽夏族祖靈祭</b>！桌上擺著<b>竹籤串豬肉、裝有酒的竹杯、糯米糕</b>。<br>剎那間，<b>小漢家中神明廳祭祖</b>的畫面與眼前的<b>賽夏族祖靈祭</b>重疊在一起——兩世記憶即將融合！",
+    hanMem: "🏮 小漢前世記憶：漢人在家中神明廳擺香爐與祖先牌位祭拜祖先。",
+    minNow: "🪶 小民當下情境：賽夏族在部落祭祀場以竹籤串豬肉、裝酒竹杯、糯米糕祭拜祖靈。",
+    choices: [
+      { label: "🤝 體悟：祭拜方式、場所及供品雖不同，但敬畏祖先、感恩與祈福的心意是一樣的，都值得了解與尊重！", ok: true, fx: "saisiyat",
+        reply: "🌟 暖金與翠綠光芒合而為一！小漢的記憶與小民的體驗完美融合——歡迎進入<b>第三幕：雙主角同場・百萬小學堂</b>！" },
+      { label: "❓ 認為供品不一樣，只有其中一種祭祖方式才對", ok: false,
+        reply: "💭 聽聽內心的聲音吧！不管是神明廳還是部落祭祀場，大家敬畏祖先、感恩與祈福的心意是不是都一樣值得尊重呢？" }
+    ]
+  }
+];
+
+const ACT3_BOARDS = [
+  {
+    id: "b3_migong", short: "米貢祭展板", title: "習作 P.28–29｜卡那卡那富族・米貢祭",
+    pos: [-7.4, 0, 1.4],
+    boardLines: ["📰 社會報報：米貢祭熱鬧登場（習作 P.28–29）", "• 族群：卡那卡那富族（高雄市那瑪夏區，約300多人）", "• 時間：每年十月左右（小米收成後）", "• 意義：感謝小矮人賜予農耕技術及小米", "• 重要性：不忘恩情、文化流傳、凝聚族人向心力"]
+  },
+  {
+    id: "b3_pingxi", short: "平溪天燈展板", title: "習作 P.31｜新北市平溪區・元宵節放天燈",
+    pos: [-5.2, 0, -4.2],
+    boardLines: ["🏮 鄉鎮拼圖：新北市平溪區（習作 P.31）", "• 節慶：元宵節（農曆 1 月 15 日）", "• 特色活動：放天燈祈福", "• 遊戲卡牌（P.30）：吃元宵、賞花燈"]
+  },
+  {
+    id: "b3_xinpu", short: "新埔中元祭展板", title: "習作 P.31｜新竹縣新埔鎮・中元祭（義民祭）",
+    pos: [5.2, 0, -4.2],
+    boardLines: ["🕯️ 鄉鎮拼圖：新竹縣新埔鎮（習作 P.31）", "• 節慶：中元節（農曆 7 月 15 日）", "• 特色活動：中元祭（義民祭）", "• 課本 P.84 補充：基隆放水燈傳達博愛精神"]
+  },
+  {
+    id: "b3_lanyu", short: "蘭嶼飛魚季展板", title: "習作 P.31｜臺東縣蘭嶼鄉・雅美族（達悟族）飛魚季",
+    pos: [7.4, 0, 1.4],
+    boardLines: ["🐟 鄉鎮拼圖：臺東縣蘭嶼鄉（習作 P.31）", "• 族群：雅美族（達悟族）", "• 時間：國曆 2～9 月（飛魚季）", "• 三大祭典：招魚祭、飛魚收藏祭、飛魚終食祭"]
+  }
+];
+
+const MILLION_QUESTIONS = [
+  {
+    tag: "第 1 題｜習作 P.28–29《米貢祭》", boardId: "b3_migong",
+    q: "《社會報報》介紹的「米貢祭」，是哪一個主要居住在「高雄市那瑪夏區」的原住民族，在每年十月左右小米收成後舉辦的祭典？",
+    opts: ["卡那卡那富族", "阿美族", "卑南族", "邵族"], ans: 0,
+    tip: "可以點左下「👀 轉頭看習作展板」，看看《米貢祭》寫的是哪一個住在高雄市那瑪夏區的族群！"
+  },
+  {
+    tag: "第 2 題｜習作 P.28–29《米貢祭》", boardId: "b3_migong",
+    q: "卡那卡那富族每年小米收成後舉辦「米貢祭」，最主要的意義是什麼？",
+    opts: [
+      "祈求大海的飛魚大豐收",
+      "感謝小矮人賜予農耕技術及小米，並凝聚族人向心力",
+      "傳承長老帶領男子的冬季狩獵技巧",
+      "驅趕夏天炎熱天氣帶來的蚊蟲疾病"
+    ], ans: 1,
+    tip: "想想小矮人沒有傷害祖先，反而傳授了什麼技術並送給他什麼種子呢？"
+  },
+  {
+    tag: "第 3 題｜習作 P.30《節慶遊戲卡牌》", boardId: "b3_pingxi",
+    q: "在習作「傳統節慶遊戲卡牌」中，時間為「農曆 1 月 15 日」，習俗包含「吃元宵」與「賞花燈」的是哪一個節慶？",
+    opts: ["春節", "清明節", "元宵節", "中秋節"], ans: 2,
+    tip: "這是春節慶祝活動的尾聲，各地會舉辦熱鬧燈會喔！"
+  },
+  {
+    tag: "第 4 題｜習作 P.30《節慶遊戲卡牌》", boardId: "b3_pingxi",
+    q: "時間為「農曆 5 月 5 日」，習俗包含「觀賞龍舟競賽」與「吃粽子」的是哪一個傳統節慶？",
+    opts: ["端午節", "中元節", "除夕", "春節"], ans: 0,
+    tip: "天氣炎熱時，人們還會配戴香包、在門口插艾草喔！"
+  },
+  {
+    tag: "第 5 題｜習作 P.31《鄉鎮拼圖挑戰》", boardId: "b3_xinpu",
+    q: "下列哪一組「家鄉地點與傳統節慶特色」的配對完全正確？",
+    opts: [
+      "新北市平溪區 — 元宵節放天燈（農曆 1/15）",
+      "新竹縣新埔鎮 — 雅美族飛魚季（國曆 2～9 月）",
+      "臺東縣蘭嶼鄉 — 清明節掃墓祭祖",
+      "高雄市那瑪夏區 — 基隆放水燈"
+    ], ans: 0,
+    tip: "平溪區是放天燈，新埔鎮是中元祭（義民祭），蘭嶼鄉是飛魚季喔！"
+  },
+  {
+    tag: "第 6 題｜習作 P.31《鄉鎮拼圖挑戰》", boardId: "b3_lanyu",
+    q: "臺東縣蘭嶼鄉的雅美族（達悟族）在國曆 2～9 月舉辦「飛魚季」，除了招魚祭、飛魚收藏祭之外，還包含哪一項祭典？",
+    opts: ["播種祭", "大獵祭", "飛魚終食祭", "感恩祭"], ans: 2,
+    tip: "飛魚季從招魚開始、中間收藏，最後結束飛魚食用的祭典叫做什麼呢？"
+  }
+];
+
+const MINDMAP_BRANCHES = [
+  {
+    cls: "b1", title: "一、原住民族的祭典（課本 P.80–81）",
+    nodes: [
+      { id: "n01", label: "1. 祭典緣由與目的（P.80）", hint: "配合生活環境與季節變化；祈求農事或漁獵順利、慶祝作物豐收、傳承狩獵技巧", keys: ["季節", "豐收"] },
+      { id: "n02", label: "2. 邵族・播種祭（P.80）", hint: "國曆4月，祈求作物順利成長、豐收；讓小朋友第一個播種，代表作物能健康的成長", keys: ["播種", "小朋友"] },
+      { id: "n03", label: "3. 阿美族・豐年祭（P.81）", hint: "國曆7～9月，歌舞感謝上天恩賜；外人沒有受到邀請，不可以隨意參與", keys: ["豐年祭", "邀請"] },
+      { id: "n04", label: "4. 太魯閣族感恩祭＆卑南族大獵祭（P.81）", hint: "太魯閣族10月準備豬肉、小米、玉米、地瓜；卑南族12月戴花環，愈多層地位愈崇高", keys: ["花環", "小米"] }
+    ]
+  },
+  {
+    cls: "b2", title: "二、漢人的節慶（課本 P.82–84）",
+    nodes: [
+      { id: "n05", label: "5. 農閒緣由＆除夕（P.82）", hint: "利用農閒時間舉辦；除夕（農曆12/30或29）圍爐團圓、發壓歲錢祝福平安健康長大", keys: ["圍爐", "壓歲錢"] },
+      { id: "n06", label: "6. 春節＆元宵節（P.82）", hint: "春節（農曆1/1）拜年、寺廟祈福；元宵節（農曆1/15）燈會、猜燈謎、吃元宵", keys: ["拜年", "燈"] },
+      { id: "n07", label: "7. 清明節＆端午節（P.83）", hint: "清明節（國曆4/5左右）掃墓祭祖；端午節（農曆5/5）香包、插艾草、吃粽子、划龍舟", keys: ["掃墓", "粽子"] },
+      { id: "n08", label: "8. 中元節＆中秋節（P.84）", hint: "中元節（農曆7/15）祭拜孤魂、放水燈傳達博愛精神；中秋節（農曆8/15）賞月、吃月餅與柚子", keys: ["水燈", "月"] }
+    ]
+  },
+  {
+    cls: "b3", title: "三、尊重族群的不同祭典與節慶（課本 P.85）",
+    nodes: [
+      { id: "n09", label: "9. 共同意義（P.85）", hint: "原住民族與漢人的傳統祭典或節慶，多含有感謝天地、敬神祭祖、家人團圓等意義", keys: ["感謝", "團圓"] },
+      { id: "n10", label: "10. 認識與參與的價值（P.85）", hint: "體會先民的智慧，凝聚家族的向心力，豐富家鄉居民的生活，促進不同族群間的互動與理解", keys: ["智慧", "尊重", "理解", "互動", "向心力"] },
+      { id: "n11", label: "11. 賽夏族祖靈祭 vs 漢人祭祖（P.85）", hint: "賽夏族準備竹籤串豬肉、裝有酒的竹杯、糯米糕；漢人在家中神明廳祭拜祖先", keys: ["賽夏", "豬肉", "神明廳", "糯米糕"] },
+      { id: "n12", label: "12. 尊重不同族群的態度（P.85）", hint: "雖然祭拜方式、場所及供品不同，但敬畏祖先、感恩與祈福的心意是一樣的，都值得了解與尊重", keys: ["心意", "尊重"] }
+    ]
+  }
+];
+
+// =============================================================================
+// 3. 全域狀態（含鏡頭平滑插值 + 3D 劇情動態道具狀態）
+// =============================================================================
+const state = {
+  started: false,
+  paused: true,
+  introActive: false,
+  introTime: 0,
+  introSeg: -1,
+  introSegElapsed: 0,
+  introVoiceDone: false,
+  introMuted: false,
+  act: 1,
+  stepIdx: 0,
+  stepCompleted: false,
+  act3Phase: "intro", // 'intro' | 'pick' | 'quiz' | 'win'
+  quizRole: "han",
+  quizIndex: 0,
+  quizPassed: false,
+  quizWrongCount: 0,
+  studentId: "",
+  seatLabel: "訪客模式",
+  mmAnswers: {},
+  mmSubmitted: false,
+  fx: {
+    chuxi: false,
+    chunjie: false,
+    lanternLit: false,
+    qingming: false,
+    dragonSurge: 0,
+    waterLanternDrift: 0,
+    zhongqiu: false,
+    sproutsGrown: false,
+    amisDance: false,
+    trukuOfferings: false,
+    puyuma3Wreath: false,
+    saisiyatGlow: false,
+    stageCelebrate: 0
+  },
+  sky: [0.18, 0.14, 0.24],
+  targetSky: [0.18, 0.14, 0.24],
+  tint: [1.0, 0.88, 0.74],
+  targetTint: [1.0, 0.88, 0.74],
+  cam: { x: -2.2, y: 1.75, z: -0.6, yaw: 0, pitch: -0.06 },
+  targetCam: { x: -2.2, y: 1.75, z: -0.6, yaw: 0, pitch: -0.06 },
+  dragging: false, lastX: 0, lastY: 0,
+  time: 0
+};
+
+function getGasUrl() { return localStorage.getItem("social42_gas_url") || DEFAULT_GAS_URL; }
+function saveLocalProgress() {
+  const key = STORAGE_KEY_PREFIX + (state.studentId || "guest");
+  try {
+    localStorage.setItem(key, JSON.stringify({
+      studentId: state.studentId, seatLabel: state.seatLabel,
+      act: state.act, stepIdx: state.stepIdx,
+      quizRole: state.quizRole, quizPassed: state.quizPassed,
+      mmAnswers: state.mmAnswers, mmSubmitted: state.mmSubmitted
+    }));
+  } catch (e) {}
+}
+function loadLocalProgress(uid) {
+  try { const r = localStorage.getItem(STORAGE_KEY_PREFIX + (uid || "guest")); return r ? JSON.parse(r) : null; }
+  catch (e) { return null; }
+}
+function showToast(msg, isWarn = false) {
+  const el = document.getElementById("toast-hint");
+  el.textContent = msg;
+  el.className = isWarn ? "show warn" : "show";
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.className = ""; }, 3000);
+}
+
+// =============================================================================
+// 4. WebGL2 3D 引擎（零外部相依 + 程序化材質 + Canvas 動態圖板）
+// =============================================================================
+const canvas = document.getElementById("glcanvas");
+const gl = canvas.getContext("webgl2", { antialias: true, powerPreference: "high-performance" });
+
+const VS_SRC = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNorm;
+layout(location=2) in vec2 aUv;
+uniform mat4 uProj, uView, uModel;
+out vec3 vWorldPos; out vec3 vNorm; out vec2 vUv;
+void main() {
+  vec4 wp = uModel * vec4(aPos, 1.0);
+  vWorldPos = wp.xyz;
+  vNorm = normalize(mat3(uModel) * aNorm);
+  vUv = aUv;
+  gl_Position = uProj * uView * wp;
+}`;
+
+const FS_SRC = `#version 300 es
+precision highp float;
+in vec3 vWorldPos; in vec3 vNorm; in vec2 vUv;
+uniform vec3 uColor; uniform vec3 uSunDir; uniform vec3 uSkyTint;
+uniform float uMatType; uniform float uTime; uniform sampler2D uTex;
+out vec4 fragColor;
+
+float hash21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+void main() {
+  vec3 N = normalize(vNorm);
+  vec3 L = normalize(uSunDir);
+  float diff = max(dot(N, L), 0.0);
+  vec3 col = uColor;
+  float emissive = 0.0;
+
+  if (uMatType > 25.5 && uMatType < 26.5) {
+    col = texture(uTex, vUv).rgb; emissive = 0.16;
+  } else if (uMatType > 26.5 && uMatType < 27.5) {
+    col = texture(uTex, vUv).rgb; emissive = 0.72;
+  } else if (uMatType > 0.5 && uMatType < 1.5) {
+    vec2 g = vec2(vWorldPos.x + vWorldPos.z, vWorldPos.y) * vec2(3.2, 6.2);
+    g.x += mod(floor(g.y), 2.0) * 0.5;
+    vec2 f = fract(g);
+    float mortar = step(0.08, f.x) * step(0.12, f.y);
+    col = mix(vec3(0.76,0.72,0.66), uColor * (0.88 + 0.22 * hash21(floor(g))), mortar);
+  } else if (uMatType > 1.5 && uMatType < 2.5) {
+    float grain = sin((vWorldPos.y * 14.0 + vWorldPos.x * 5.0) + sin(vWorldPos.z * 8.0) * 1.2) * 0.5 + 0.5;
+    col = uColor * (0.84 + 0.24 * grain);
+  } else if (uMatType > 2.5 && uMatType < 3.5) {
+    col = uColor * (0.78 + 0.28 * (sin(vWorldPos.x*16.0 + vWorldPos.z*16.0)*0.5+0.5));
+  } else if (uMatType > 3.5 && uMatType < 4.5) {
+    vec2 f = fract(vWorldPos.xz * 1.1);
+    float edge = step(0.05, f.x) * step(0.05, f.y);
+    col = mix(uColor * 0.68, uColor * (0.9 + 0.16 * hash21(floor(vWorldPos.xz*1.1))), edge);
+  } else if (uMatType > 4.5 && uMatType < 5.5) {
+    float n = sin(vWorldPos.x*2.5)*cos(vWorldPos.z*2.5)*0.08 + hash21(floor(vWorldPos.xz*4.0))*0.08;
+    col = uColor * (0.92 + n);
+  } else if (uMatType > 5.5 && uMatType < 6.5) {
+    float w = sin(vWorldPos.x*3.5 + uTime*2.4)*cos(vWorldPos.z*3.0 - uTime*1.8);
+    float foam = smoothstep(0.65, 0.95, w*0.5 + sin((vWorldPos.x+vWorldPos.z)*5.5 - uTime*3.2)*0.5);
+    col = mix(uColor*(0.85+0.18*w), vec3(0.85,0.96,1.0), foam*0.42); emissive = 0.15;
+  } else if (uMatType > 6.5 && uMatType < 7.5) {
+    float stripe = step(0.88, fract((vWorldPos.x+vWorldPos.y)*14.0));
+    col = mix(uColor, uColor*1.25 + vec3(0.12,0.08,0.0), stripe*0.35);
+  } else if (uMatType > 7.5 && uMatType < 8.5) {
+    vec2 p = fract(vec2(vWorldPos.x+vWorldPos.z, vWorldPos.y)*6.0) - 0.5;
+    float d = abs(p.x)+abs(p.y);
+    float band = smoothstep(0.32,0.35,d) - smoothstep(0.42,0.45,d);
+    vec3 acc = (d<0.2) ? vec3(0.96,0.94,0.88) : vec3(0.12,0.12,0.14);
+    col = mix(uColor, acc, clamp(band + step(d,0.18), 0.0, 1.0)*0.72);
+  } else if (uMatType > 8.5 && uMatType < 9.5) {
+    col = uColor * (0.88 + 0.12 * sin(uTime * 3.5 + vWorldPos.x)); emissive = 0.90;
+  } else if (uMatType > 9.5 && uMatType < 10.5) {
+    float spec = pow(max(dot(N, normalize(L + vec3(0.0,0.4,0.8))), 0.0), 16.0);
+    col = uColor*(0.75+0.4*diff) + vec3(1.0,0.92,0.65)*spec*0.7; emissive = 0.22;
+  }
+  vec3 lit = col * (0.44 + 0.64 * diff) * uSkyTint + col * emissive;
+  float fog = smoothstep(24.0, 56.0, length(vWorldPos.xz));
+  fragColor = vec4(mix(lit, uSkyTint * vec3(0.22,0.28,0.42), fog * 0.62), 1.0);
+}`;
+
+let prog, loc = {};
+const meshes = {}, texCache = new Map(), boardDataUrls = new Map();
+
+function compileShader(t, s) {
+  const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); return sh;
+}
+function makeVAO(pos, norm, uv, idx) {
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  [[pos,0,3],[norm,1,3],[uv,2,2]].forEach(([arr,attr,sz]) => {
+    const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(attr); gl.vertexAttribPointer(attr, sz, gl.FLOAT, false, 0, 0);
+  });
+  const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+  gl.bindVertexArray(null);
+  return { vao, count: idx.length };
+}
+function createBoxMesh() {
+  const p=[],n=[],u=[],idx=[];
+  const F=[
+    {n:[0,0,1],v:[[-.5,-.5,.5],[.5,-.5,.5],[.5,.5,.5],[-.5,.5,.5]]},
+    {n:[0,0,-1],v:[[.5,-.5,-.5],[-.5,-.5,-.5],[-.5,.5,-.5],[.5,.5,-.5]]},
+    {n:[1,0,0],v:[[.5,-.5,.5],[.5,-.5,-.5],[.5,.5,-.5],[.5,.5,.5]]},
+    {n:[-1,0,0],v:[[-.5,-.5,-.5],[-.5,-.5,.5],[-.5,.5,.5],[-.5,.5,-.5]]},
+    {n:[0,1,0],v:[[-.5,.5,.5],[.5,.5,.5],[.5,.5,-.5],[-.5,.5,-.5]]},
+    {n:[0,-1,0],v:[[-.5,-.5,-.5],[.5,-.5,-.5],[.5,-.5,.5],[-.5,-.5,.5]]}
+  ];
+  F.forEach((f,fi)=>{const b=fi*4,uv=[[0,1],[1,1],[1,0],[0,0]];f.v.forEach((pt,i)=>{p.push(...pt);n.push(...f.n);u.push(...uv[i]);});idx.push(b,b+1,b+2,b,b+2,b+3);});
+  return makeVAO(p,n,u,idx);
+}
+function createPlaneMesh() { return makeVAO([-.5,-.5,0,.5,-.5,0,.5,.5,0,-.5,.5,0],[0,0,1,0,0,1,0,0,1,0,0,1],[0,1,1,1,1,0,0,0],[0,1,2,0,2,3]); }
+function createCylMesh(seg) {
+  const p=[],n=[],u=[],idx=[];
+  for(let i=0;i<=seg;i++){const a=i/seg*Math.PI*2,c=Math.cos(a),s=Math.sin(a);p.push(c*.5,-.5,s*.5,c*.5,.5,s*.5);n.push(c,0,s,c,0,s);u.push(i/seg,1,i/seg,0);}
+  for(let i=0;i<seg;i++){const k=i*2;idx.push(k,k+2,k+1,k+1,k+2,k+3);}
+  const tc=p.length/3; p.push(0,.5,0);n.push(0,1,0);u.push(.5,.5);
+  for(let i=0;i<=seg;i++){const a=i/seg*Math.PI*2;p.push(Math.cos(a)*.5,.5,Math.sin(a)*.5);n.push(0,1,0);u.push(.5+Math.cos(a)*.5,.5+Math.sin(a)*.5);}
+  for(let i=0;i<seg;i++) idx.push(tc,tc+2+i,tc+1+i);
+  return makeVAO(p,n,u,idx);
+}
+function createConeMesh(seg) {
+  const p=[],n=[],u=[],idx=[];
+  for(let i=0;i<=seg;i++){const a=i/seg*Math.PI*2,c=Math.cos(a),s=Math.sin(a);p.push(c*.5,-.5,s*.5,0,.5,0);n.push(c,.45,s,c,.45,s);u.push(i/seg,1,i/seg,0);}
+  for(let i=0;i<seg;i++){const k=i*2;idx.push(k,k+2,k+1);}
+  return makeVAO(p,n,u,idx);
+}
+function createSphereMesh(sx,sy) {
+  const p=[],n=[],u=[],idx=[];
+  for(let y=0;y<=sy;y++){const v=y/sy,ph=v*Math.PI;for(let x=0;x<=sx;x++){const uu=x/sx,th=uu*Math.PI*2;const nx=Math.sin(ph)*Math.cos(th),ny=Math.cos(ph),nz=Math.sin(ph)*Math.sin(th);p.push(nx*.5,ny*.5,nz*.5);n.push(nx,ny,nz);u.push(uu,v);}}
+  for(let y=0;y<sy;y++)for(let x=0;x<sx;x++){const a=y*(sx+1)+x,b=a+sx+1;idx.push(a,b,a+1,a+1,b,b+1);}
+  return makeVAO(p,n,u,idx);
+}
+function initGL() {
+  if (!gl) return;
+  prog = gl.createProgram();
+  gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, VS_SRC));
+  gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, FS_SRC));
+  gl.linkProgram(prog); gl.useProgram(prog);
+  ["uProj","uView","uModel","uColor","uSunDir","uSkyTint","uMatType","uTime","uTex"].forEach(n => loc[n] = gl.getUniformLocation(prog, n));
+  gl.enable(gl.DEPTH_TEST);
+  meshes.box = createBoxMesh(); meshes.cyl = createCylMesh(14);
+  meshes.sphere = createSphereMesh(12,10); meshes.cone = createConeMesh(14); meshes.plane = createPlaneMesh();
+}
+function mat4Persp(fov, asp, near, far) {
+  const f = 1/Math.tan(fov/2), nf = 1/(near-far);
+  return new Float32Array([f/asp,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,2*far*near*nf,0]);
+}
+function mat4View(cam) {
+  const cy=Math.cos(cam.yaw),sy=Math.sin(cam.yaw),cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch);
+  const fx=-sy*cp,fy=sp,fz=-cy*cp, rx=cy,ry=0,rz=-sy;
+  const ux=ry*fz-rz*fy,uy=rz*fx-rx*fz,uz=rx*fy-ry*fx;
+  return new Float32Array([rx,ux,-fx,0, ry,uy,-fy,0, rz,uz,-fz,0, -(rx*cam.x+ry*cam.y+rz*cam.z), -(ux*cam.x+uy*cam.y+uz*cam.z), (fx*cam.x+fy*cam.y+fz*cam.z), 1]);
+}
+function mat4TRS(x,y,z,rx,ry,rz,sx,sy,sz) {
+  const cx=Math.cos(rx),sxr=Math.sin(rx),cy=Math.cos(ry),syr=Math.sin(ry),cz=Math.cos(rz),szr=Math.sin(rz);
+  return new Float32Array([
+    (cy*cz)*sx,(cy*szr)*sx,(-syr)*sx,0,
+    (sxr*syr*cz-cx*szr)*sy,(sxr*syr*szr+cx*cz)*sy,(sxr*cy)*sy,0,
+    (cx*syr*cz+sxr*szr)*sz,(cx*syr*szr-sxr*cz)*sz,(cx*cy)*sz,0,
+    x,y,z,1
+  ]);
+}
+function createCanvasTexture(key, drawFn, w=768, h=480, saveUrl=true) {
+  if (texCache.has(key)) return texCache.get(key);
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  drawFn(c.getContext("2d"), w, h);
+  if (saveUrl) boardDataUrls.set(key, c.toDataURL("image/png"));
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  texCache.set(key, tex);
+  return tex;
+}
+
+function updateDynamicTexture(key, drawFn, w=768, h=480) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  drawFn(c.getContext("2d"), w, h);
+  boardDataUrls.set(key, c.toDataURL("image/png"));
+  let tex = texCache.get(key);
+  if (!tex) { tex = gl.createTexture(); texCache.set(key, tex); }
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return tex;
+}
+
+// =============================================================================
+// 4.5 全三幕高解析 Canvas 2D UV 紋理工廠（角色五官服飾＋建築地景＋節慶供品＋彩繪展板）
+// =============================================================================
+function getArtTex(name) {
+  if (texCache.has("art_" + name)) return texCache.get("art_" + name);
+  return createCanvasTexture("art_" + name, (ctx, w, h) => {
+    // --- 角色臉部（球體 UV：x=0.25 為正前方 +Z）---
+    if (name.startsWith("face_")) {
+      ctx.fillStyle = "#f4c9a8"; ctx.fillRect(0, 0, w, h);
+      // 頭髮頂部與兩側
+      ctx.fillStyle = name === "face_elder" ? "#b8bcc4" : "#1c1816";
+      ctx.fillRect(0, 0, w, h * 0.34);
+      // 正臉位於 u=0.25 附近（繪製在 cx=w*0.25 並對稱微調）
+      const cx = w * 0.25, cy = h * 0.54;
+      // 眉毛
+      ctx.strokeStyle = name === "face_elder" ? "#d5d9e0" : "#1c1816";
+      ctx.lineWidth = 6; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(cx-34, cy-26); ctx.lineTo(cx-12, cy-30);
+      ctx.moveTo(cx+12, cy-30); ctx.lineTo(cx+34, cy-26); ctx.stroke();
+      // 眼睛與高光
+      ctx.fillStyle = "#181210";
+      ctx.beginPath(); ctx.arc(cx-22, cy-8, 9, 0, Math.PI*2); ctx.arc(cx+22, cy-8, 9, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(cx-19, cy-11, 3, 0, Math.PI*2); ctx.arc(cx+25, cy-11, 3, 0, Math.PI*2); ctx.fill();
+      // 可愛紅暈
+      ctx.fillStyle = "rgba(242, 118, 112, 0.45)";
+      ctx.beginPath(); ctx.ellipse(cx-36, cy+10, 11, 6, 0, 0, Math.PI*2); ctx.ellipse(cx+36, cy+10, 11, 6, 0, 0, Math.PI*2); ctx.fill();
+      // 微笑嘴
+      ctx.strokeStyle = "#b8453d"; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(cx, cy+10, 16, 0.15*Math.PI, 0.85*Math.PI); ctx.stroke();
+      if (name === "face_elder") {
+        // 白鬍子
+        ctx.fillStyle = "#dce0e8";
+        ctx.beginPath(); ctx.arc(cx, cy+36, 20, 0, Math.PI); ctx.fill();
+      }
+      if (name === "face_min") {
+        // 原民紅白黑幾何頭帶
+        ctx.fillStyle = "#c92622"; ctx.fillRect(0, h*0.28, w, h*0.09);
+        ctx.fillStyle = "#f7f3e8";
+        for (let x=8; x<w; x+=24) { ctx.beginPath(); ctx.moveTo(x,h*0.29); ctx.lineTo(x+10,h*0.325); ctx.lineTo(x,h*0.36); ctx.lineTo(x-10,h*0.325); ctx.closePath(); ctx.fill(); }
+      }
+      return;
+    }
+
+    // --- 漢人與原民服飾 ---
+    if (name === "cloth_han") {
+      ctx.fillStyle = "#c92822"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle = "#ffd479"; ctx.lineWidth = 5;
+      // 金色團花與盤扣
+      for (let y=36; y<h; y+=64) for (let x=32; x<w; x+=64) {
+        ctx.beginPath(); ctx.arc(x,y,16,0,Math.PI*2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(x,y,6,0,Math.PI*2); ctx.fillStyle="#ffd479"; ctx.fill();
+      }
+      ctx.fillStyle = "#f7d060";
+      ctx.fillRect(w*0.25-4, 0, 8, h);
+      for (let y=40; y<h-20; y+=42) { ctx.fillRect(w*0.25-18, y, 36, 6); }
+      return;
+    }
+    if (name === "cloth_elder") {
+      ctx.fillStyle = "#5c3626"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle = "#8a5a42"; ctx.lineWidth = 3;
+      for (let i=0; i<w; i+=18) { ctx.beginPath(); ctx.moveTo(i,0); ctx.lineTo(i,h); ctx.stroke(); }
+      ctx.fillStyle = "#d9b068"; ctx.fillRect(w*0.25-4, 0, 8, h);
+      for (let y=44; y<h-20; y+=46) ctx.fillRect(w*0.25-16, y, 32, 6);
+      return;
+    }
+    if (name === "cloth_guest") {
+      ctx.fillStyle = "#224a78"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle = "#9ad4ff"; ctx.lineWidth = 4;
+      for (let y=30; y<h; y+=56) for (let x=28; x<w; x+=56) {
+        ctx.beginPath(); ctx.arc(x,y,12,0,Math.PI); ctx.stroke();
+      }
+      ctx.fillStyle = "#ffd479"; ctx.fillRect(w*0.25-3, 0, 6, h);
+      return;
+    }
+    if (name === "cloth_rower") {
+      for (let y=0; y<h; y+=32) { ctx.fillStyle = (y/32)%2===0 ? "#d93b2b" : "#f5b82e"; ctx.fillRect(0,y,w,32); }
+      return;
+    }
+    if (name === "cloth_min" || name === "cloth_truku" || name === "cloth_amis" || name === "cloth_saisiyat" || name === "cloth_thao" || name === "cloth_puyuma") {
+      const base = { cloth_min:"#1b6e60", cloth_truku:"#b82020", cloth_amis:"#c91e22", cloth_saisiyat:"#20222a", cloth_thao:"#1e3552", cloth_puyuma:"#1d2442" }[name];
+      ctx.fillStyle = base; ctx.fillRect(0,0,w,h);
+      // 鮮明原住民族幾何織紋（菱形祖靈之眼／紅白黑條紋／彩繡）
+      const stripeCols = name === "cloth_puyuma" ? ["#e84d5b","#ffd447","#44c788","#ffffff"] : ["#f7f3e8","#d92626","#18181c","#f5b82e"];
+      for (let y=18; y<h; y+=46) {
+        ctx.fillStyle = stripeCols[0]; ctx.fillRect(0, y, w, 6);
+        ctx.fillStyle = stripeCols[1]; ctx.fillRect(0, y+24, w, 6);
+        for (let x=16; x<w; x+=32) {
+          ctx.fillStyle = stripeCols[2];
+          ctx.beginPath(); ctx.moveTo(x, y+4); ctx.lineTo(x+12, y+15); ctx.lineTo(x, y+26); ctx.lineTo(x-12, y+15); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = stripeCols[3];
+          ctx.beginPath(); ctx.arc(x, y+15, 4, 0, Math.PI*2); ctx.fill();
+        }
+      }
+      return;
+    }
+
+    // --- 建築與地景 ---
+    if (name === "brick_wall") {
+      ctx.fillStyle = "#c8bfb2"; ctx.fillRect(0,0,w,h);
+      const bw=48, bh=24;
+      for (let row=0; row*bh<h; row++) {
+        const off = (row%2)*(bw/2);
+        for (let col=-1; col*bw<w+bw; col++) {
+          ctx.fillStyle = (row+col)%3===0 ? "#a83c2b" : ((row+col)%3===1 ? "#bf4a34" : "#963324");
+          ctx.fillRect(col*bw+off+3, row*bh+3, bw-6, bh-6);
+        }
+      }
+      return;
+    }
+    if (name === "roof_tile" || name === "gold_tile") {
+      ctx.fillStyle = name === "gold_tile" ? "#b88218" : "#80281a"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle = name === "gold_tile" ? "#ffe074" : "#d95b43"; ctx.lineWidth = 4;
+      for (let y=0; y<h+24; y+=24) for (let x=0; x<w+32; x+=32) {
+        ctx.beginPath(); ctx.arc(x + ((y/24)%2)*16, y, 16, 0, Math.PI); ctx.stroke();
+      }
+      return;
+    }
+    if (name === "wood_door") {
+      ctx.fillStyle = "#5c2614"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle = "#36140a"; ctx.lineWidth = 6; ctx.strokeRect(8,8,w/2-12,h-16); ctx.strokeRect(w/2+4,8,w/2-12,h-16);
+      ctx.fillStyle = "#f2c14e";
+      ctx.beginPath(); ctx.arc(w/2-22, h*0.52, 14, 0, Math.PI*2); ctx.arc(w/2+22, h*0.52, 14, 0, Math.PI*2); ctx.fill();
+      return;
+    }
+    if (name === "wood_grain") {
+      ctx.fillStyle = "#6e4426"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle = "#472914"; ctx.lineWidth = 4;
+      for (let x=8; x<w; x+=16) { ctx.beginPath(); ctx.moveTo(x,0); ctx.bezierCurveTo(x+6,h/3,x-6,h*2/3,x,h); ctx.stroke(); }
+      return;
+    }
+    if (name === "bamboo") {
+      ctx.fillStyle = "#8ab046"; ctx.fillRect(0,0,w,h);
+      ctx.fillStyle = "#5b7a26";
+      for (let y=36; y<h; y+=56) { ctx.fillRect(0,y,w,8); ctx.fillStyle="#c9e07e"; ctx.fillRect(0,y+8,w,4); ctx.fillStyle="#5b7a26"; }
+      return;
+    }
+    if (name === "thatch_roof") {
+      ctx.fillStyle = "#8c6d3f"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle = "#c2a266"; ctx.lineWidth = 3;
+      for (let x=4; x<w; x+=9) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x+4,h); ctx.stroke(); }
+      return;
+    }
+    if (name === "stone_plaza") {
+      ctx.fillStyle = "#59534b"; ctx.fillRect(0,0,w,h);
+      for (let y=0; y<h; y+=42) for (let x=0; x<w; x+=42) {
+        ctx.fillStyle = (x+y)%84===0 ? "#8a8175" : "#787066";
+        ctx.fillRect(x+3, y+3, 36, 36);
+      }
+      return;
+    }
+    if (name === "grass_tex") {
+      ctx.fillStyle = "#366931"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle = "#5ea14c"; ctx.lineWidth = 3;
+      for (let i=0; i<90; i++) {
+        const gx=(i*37)%w, gy=(i*53)%h;
+        ctx.beginPath(); ctx.moveTo(gx,gy); ctx.lineTo(gx-4,gy-12); ctx.moveTo(gx,gy); ctx.lineTo(gx+4,gy-10); ctx.stroke();
+      }
+      return;
+    }
+    if (name === "soil_furrow") {
+      ctx.fillStyle = "#543722"; ctx.fillRect(0,0,w,h);
+      for (let y=0; y<h; y+=24) { ctx.fillStyle = (y/24)%2===0 ? "#3d2616" : "#6b472d"; ctx.fillRect(0,y,w,20); }
+      return;
+    }
+
+    // --- 第一幕節慶物件紋理 ---
+    if (name === "hotpot_top") {
+      ctx.fillStyle = "#c98b2c"; ctx.fillRect(0,0,w,h);
+      ctx.fillStyle = "#d94b2b"; ctx.beginPath(); ctx.arc(w/2,h/2,w*0.44,0,Math.PI*2); ctx.fill();
+      // 丸子與白菜
+      [[.35,.38,"#f5e4c3"],[.62,.40,"#f5e4c3"],[.48,.62,"#57b846"],[.65,.62,"#ff9b42"],[.34,.58,"#ff7052"]].forEach(([rx,ry,c])=>{
+        ctx.fillStyle=c; ctx.beginPath(); ctx.arc(w*rx,h*ry,22,0,Math.PI*2); ctx.fill();
+      });
+      return;
+    }
+    if (name === "red_envelope") {
+      ctx.fillStyle = "#cc1d18"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle = "#ffd479"; ctx.lineWidth = 10; ctx.strokeRect(14,14,w-28,h-28);
+      ctx.fillStyle = "#ffd479"; ctx.font = "bold 120px 'Microsoft JhengHei', serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+      ctx.fillText("福", w/2, h/2+6);
+      return;
+    }
+    if (name === "incense_gold") {
+      ctx.fillStyle = "#c99626"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle = "#fff0a6"; ctx.lineWidth = 6;
+      for (let y=32; y<h; y+=64) { ctx.strokeRect(12,y,w-24,40); }
+      ctx.fillStyle = "#6e4b08"; ctx.font = "bold 64px 'Microsoft JhengHei', serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+      ctx.fillText("平安", w/2, h/2);
+      return;
+    }
+    if (name === "lantern_yuanxiao") {
+      ctx.fillStyle = "#e02b1d"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle = "#ffd452"; ctx.lineWidth = 5;
+      for (let x=0; x<w; x+=32) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke(); }
+      ctx.fillStyle = "#ffd452"; ctx.fillRect(0,0,w,28); ctx.fillRect(0,h-28,w,28);
+      ctx.fillStyle = "#fff8dc"; ctx.font = "bold 54px 'Microsoft JhengHei', serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+      ctx.fillText("元宵猜燈謎", w/2, h/2);
+      return;
+    }
+    if (name === "tombstone") {
+      ctx.fillStyle = "#9aa0a6"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle = "#5c6268"; ctx.lineWidth = 10; ctx.strokeRect(14,14,w-28,h-28);
+      ctx.fillStyle = "#2b2f33"; ctx.font = "bold 48px 'Microsoft JhengHei', serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+      ["先","祖","之","墓"].forEach((ch,i)=>ctx.fillText(ch, w/2, 54+i*50));
+      return;
+    }
+    if (name === "chrysanthemum") {
+      ctx.fillStyle = "#f2b71d"; ctx.fillRect(0,0,w,h);
+      ctx.fillStyle = "#fff078";
+      for (let i=0;i<18;i++){ const a=i/18*Math.PI*2; ctx.beginPath(); ctx.ellipse(w/2+Math.cos(a)*68,h/2+Math.sin(a)*68,36,14,a,0,Math.PI*2); ctx.fill(); }
+      return;
+    }
+    if (name === "bamboo_steamer") {
+      ctx.fillStyle = "#c49654"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle = "#7a5422"; ctx.lineWidth = 5;
+      for (let y=12;y<h;y+=22){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); }
+      for (let x=16;x<w;x+=32){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke(); }
+      return;
+    }
+    if (name === "zongzi_leaf") {
+      ctx.fillStyle = "#2e6b2e"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle = "#4fa346"; ctx.lineWidth = 3;
+      for (let x=0;x<w;x+=14){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke(); }
+      ctx.strokeStyle = "#e8d5a8"; ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.moveTo(0,h*0.5); ctx.lineTo(w,h*0.5); ctx.stroke();
+      return;
+    }
+    if (name === "dragon_scales") {
+      ctx.fillStyle = "#b81d18"; ctx.fillRect(0,0,w,h);
+      ctx.fillStyle = "#f5b82e"; ctx.strokeStyle = "#6e100c"; ctx.lineWidth = 3;
+      for (let y=0;y<h+28;y+=24) for (let x=0;x<w+32;x+=32) {
+        ctx.beginPath(); ctx.arc(x+((y/24)%2)*16, y, 16, 0, Math.PI); ctx.fill(); ctx.stroke();
+      }
+      return;
+    }
+    if (name === "dragon_head") {
+      ctx.fillStyle = "#e8a822"; ctx.fillRect(0,0,w,h);
+      ctx.fillStyle = "#d92622"; ctx.fillRect(0,h*0.62,w,h*0.38);
+      ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(w*0.20,h*0.42,20,0,Math.PI*2); ctx.arc(w*0.34,h*0.42,20,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle = "#111"; ctx.beginPath(); ctx.arc(w*0.20,h*0.42,10,0,Math.PI*2); ctx.arc(w*0.34,h*0.42,10,0,Math.PI*2); ctx.fill();
+      return;
+    }
+    if (name === "dragon_flag") {
+      ctx.fillStyle = "#cc1d18"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle = "#ffd452"; ctx.lineWidth = 10; ctx.strokeRect(10,10,w-20,h-20);
+      ctx.fillStyle = "#ffe58f"; ctx.font = "bold 50px 'Microsoft JhengHei', serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+      ctx.fillText("端午龍舟", w/2, h*0.38);
+      ctx.font = "bold 36px 'Microsoft JhengHei', serif";
+      ctx.fillText("平安順風", w/2, h*0.72);
+      return;
+    }
+    if (name === "dragon_drum") {
+      ctx.fillStyle = "#c91c18"; ctx.fillRect(0,0,w,h);
+      ctx.fillStyle = "#f2dfb8"; ctx.beginPath(); ctx.arc(w/2,h/2,w*0.42,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle = "#ffd452"; ctx.lineWidth = 10; ctx.stroke();
+      ctx.fillStyle = "#8a1612"; ctx.font = "bold 76px 'Microsoft JhengHei', serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+      ctx.fillText("鼓", w/2, h/2+4);
+      return;
+    }
+    if (name === "buoy_flag") {
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(0,0,w,h);
+      ctx.fillStyle = "#d92622"; ctx.fillRect(0,0,w,h*0.5);
+      ctx.fillStyle = "#ffe58f"; ctx.font = "bold 62px 'Microsoft JhengHei', sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+      ctx.fillText("奪標", w/2, h*0.26);
+      ctx.fillStyle = "#d92622"; ctx.font = "bold 46px 'Microsoft JhengHei', sans-serif";
+      ctx.fillText("終點", w/2, h*0.76);
+      return;
+    }
+    if (name === "water_lantern") {
+      ctx.fillStyle = "#ffe6a3"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle = "#d93b2b"; ctx.lineWidth = 12; ctx.strokeRect(10,10,w-20,h-20);
+      ctx.fillStyle = "#b81d18"; ctx.font = "bold 52px 'Microsoft JhengHei', serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+      ctx.fillText("中元普渡", w/2, h/2);
+      return;
+    }
+    if (name === "mooncake") {
+      ctx.fillStyle = "#c9802b"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle = "#6e3e0d"; ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.arc(w/2,h/2,w*0.42,0,Math.PI*2); ctx.stroke();
+      ctx.fillStyle = "#5e330a"; ctx.font = "bold 80px 'Microsoft JhengHei', serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+      ctx.fillText("月餅", w/2, h/2+4);
+      return;
+    }
+    if (name === "pomelo") {
+      ctx.fillStyle = "#7ab538"; ctx.fillRect(0,0,w,h);
+      ctx.fillStyle = "#548720";
+      for (let i=0;i<120;i++){ ctx.beginPath(); ctx.arc((i*41)%w,(i*67)%h,3,0,Math.PI*2); ctx.fill(); }
+      return;
+    }
+    if (name === "full_moon") {
+      ctx.fillStyle = "#fff4bd"; ctx.fillRect(0,0,w,h);
+      ctx.fillStyle = "rgba(210,185,115,0.42)";
+      [[.25,.35,28],[.6,.5,36],[.42,.68,22],[.72,.28,20]].forEach(([rx,ry,r])=>{ ctx.beginPath(); ctx.arc(w*rx,h*ry,r,0,Math.PI*2); ctx.fill(); });
+      return;
+    }
+
+    // --- 第二幕原民祭典物件紋理 ---
+    if (name === "amis_ring") {
+      ctx.fillStyle = "#544c42"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle = "#ffd452"; ctx.lineWidth = 22;
+      ctx.beginPath(); ctx.arc(w/2,h/2,w*0.45,0,Math.PI*2); ctx.stroke();
+      ctx.strokeStyle = "#d92626"; ctx.lineWidth = 10; ctx.setLineDash([18,12]);
+      ctx.beginPath(); ctx.arc(w/2,h/2,w*0.39,0,Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = "#fff5d6"; ctx.font = "bold 28px 'Microsoft JhengHei', sans-serif"; ctx.textAlign="center";
+      ctx.fillText("⚠ 阿美族豐年祭禮儀界線・未受邀請勿入內", w/2, h*0.14);
+      return;
+    }
+    if (name === "pork_tex") {
+      ctx.fillStyle = "#d67a68"; ctx.fillRect(0,0,w,h);
+      ctx.fillStyle = "#f7ebe4"; ctx.fillRect(0,h*0.25,w,h*0.18); ctx.fillRect(0,h*0.62,w,h*0.14);
+      ctx.fillStyle = "#8a3628"; ctx.fillRect(0,0,w,h*0.14);
+      return;
+    }
+    if (name === "millet_tex") {
+      ctx.fillStyle = "#e8b92e"; ctx.fillRect(0,0,w,h);
+      ctx.fillStyle = "#b58210";
+      for (let y=8;y<h;y+=16) for (let x=8;x<w;x+=16){ ctx.beginPath(); ctx.arc(x,y,5,0,Math.PI*2); ctx.fill(); }
+      return;
+    }
+    if (name === "corn_tex") {
+      ctx.fillStyle = "#f7d52a"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle = "#c9960c"; ctx.lineWidth = 3;
+      for (let y=0;y<h;y+=18) for (let x=0;x<w;x+=18) ctx.strokeRect(x,y,18,18);
+      return;
+    }
+    if (name === "sweet_potato") {
+      ctx.fillStyle = "#9c3b36"; ctx.fillRect(0,0,w,h);
+      ctx.fillStyle = "#6e221e";
+      for (let i=0;i<40;i++) ctx.fillRect((i*47)%w,(i*31)%h,14,4);
+      return;
+    }
+    if (name === "wreath_flowers") {
+      ctx.fillStyle = "#2d783e"; ctx.fillRect(0,0,w,h);
+      const fc = ["#ff5c6c","#ffd447","#ff9233","#ffffff","#c56cff"];
+      for (let i=0;i<60;i++) { ctx.fillStyle=fc[i%fc.length]; ctx.beginPath(); ctx.arc((i*31)%w,(i*47)%h,14,0,Math.PI*2); ctx.fill(); }
+      return;
+    }
+    if (name === "rice_cake") {
+      ctx.fillStyle = "#f7f4e8"; ctx.fillRect(0,0,w,h);
+      ctx.fillStyle = "#dcd6c2";
+      for (let i=0;i<90;i++){ ctx.beginPath(); ctx.ellipse((i*37)%w,(i*29)%h,8,4,0.4,0,Math.PI*2); ctx.fill(); }
+      return;
+    }
+    if (name === "plaque_1" || name === "plaque_3") {
+      ctx.fillStyle = "#4d2f18"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle = "#ffd479"; ctx.lineWidth = 8; ctx.strokeRect(8,8,w-16,h-16);
+      ctx.fillStyle = "#fff5d6"; ctx.font = "bold 40px 'Microsoft JhengHei', sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+      ctx.fillText(name==="plaque_1" ? "1 層花環" : "3 層花環（地位崇高）", w/2, h/2);
+      return;
+    }
+
+    // --- 第三幕舞台、獎盃與神明廳 ---
+    if (name === "stage_star") {
+      ctx.fillStyle = "#182142"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle = "#ffd452"; ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.arc(w/2,h/2,w*0.46,0,Math.PI*2); ctx.stroke();
+      ctx.strokeStyle = "rgba(126,232,250,0.45)"; ctx.lineWidth = 5;
+      for (let i=0;i<16;i++){ const a=i/16*Math.PI*2; ctx.beginPath(); ctx.moveTo(w/2,h/2); ctx.lineTo(w/2+Math.cos(a)*w*0.46,h/2+Math.sin(a)*h*0.46); ctx.stroke(); }
+      return;
+    }
+    if (name === "tv_frame") {
+      ctx.fillStyle = "#26223d"; ctx.fillRect(0,0,w,h);
+      ctx.fillStyle = "#ffe074";
+      for (let x=16;x<w;x+=28){ ctx.beginPath(); ctx.arc(x,12,6,0,Math.PI*2); ctx.arc(x,h-12,6,0,Math.PI*2); ctx.fill(); }
+      return;
+    }
+    if (name === "trophy_gold") {
+      const g = ctx.createLinearGradient(0,0,w,h); g.addColorStop(0,"#ffe680"); g.addColorStop(0.5,"#d49a1a"); g.addColorStop(1,"#fff2a8");
+      ctx.fillStyle = g; ctx.fillRect(0,0,w,h);
+      ctx.fillStyle = "#543400"; ctx.font = "bold 44px 'Microsoft JhengHei', sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+      ctx.fillText("百萬小學堂", w/2, h/2);
+      return;
+    }
+    if (name === "ancestor_tablet") {
+      ctx.fillStyle = "#9e1c16"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle = "#ffd452"; ctx.lineWidth = 10; ctx.strokeRect(12,12,w-24,h-24);
+      ctx.fillStyle = "#ffd452"; ctx.font = "bold 48px 'Microsoft JhengHei', serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+      ["歷","代","祖","先"].forEach((ch,i)=>ctx.fillText(ch, w/2, 52+i*50));
+      return;
+    }
+  }, name==="amis_ring"||name==="stage_star" ? 512 : 256, name==="amis_ring"||name==="stage_star" ? 512 : 256, false);
+}
+
+function makeBoardTex(id, title, lines, themeColor="#d9534f", artKind=null) {
+  return createCanvasTexture(id, (ctx,w,h) => {
+    const g = ctx.createLinearGradient(0,0,0,h); g.addColorStop(0,"#1c2842"); g.addColorStop(1,"#0f1729");
+    ctx.fillStyle = g; ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle="#ffd479"; ctx.lineWidth=10; ctx.strokeRect(12,12,w-24,h-24);
+    ctx.fillStyle=themeColor; ctx.fillRect(24,24,w-48,76);
+    ctx.fillStyle="#fff8e7"; ctx.font="bold 29px 'Microsoft JhengHei', sans-serif";
+    ctx.fillText(title, 40, 74);
+    ctx.font="bold 24px 'Microsoft JhengHei', sans-serif";
+    lines.forEach((ln,i)=>{
+      ctx.fillStyle = i===0 ? "#ffd479" : (i===1 ? "#7ee8fa" : "#f6efe2");
+      ctx.fillText(ln, 40, 150 + i*56);
+    });
+    // 第三幕習作展板手繪插圖角徽
+    if (artKind) {
+      ctx.save(); ctx.translate(w - 125, h - 135);
+      ctx.fillStyle = "rgba(255,212,121,0.16)"; ctx.beginPath(); ctx.arc(0,0,66,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle = "#ffd479"; ctx.lineWidth = 4; ctx.stroke();
+      ctx.font = "64px 'Segoe UI Emoji', 'Microsoft JhengHei', sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+      const emo = { migong:"🌾", pingxi:"🏮", xinpu:"🚩", lanyu:"🐟" }[artKind] || "📖";
+      ctx.fillText(emo, 0, 4);
+      ctx.restore();
+    }
+    ctx.fillStyle="rgba(255,212,121,0.75)"; ctx.font="bold 19px 'Microsoft JhengHei', sans-serif";
+    ctx.fillText("康軒四上社會 4-2《傳統的節慶》｜點左下「放大課本圖板」可細讀", 40, h-30);
+  });
+}
+
+function updateAct3TV() {
+  const hero = state.quizRole === "min" ? "🪶 小民" : "🏮 小漢";
+  let lines;
+  if (state.act3Phase === "intro") {
+    lines = ["雙主角同場：小漢 × 小民 擊掌登場！", "• 請先選擇扮演「小漢」或「小民」登台挑戰", "• 挑戰 6 題習作題（米貢祭／節慶卡牌／鄉鎮拼圖）", "• 全對解鎖「放射狀 12 格心智圖」與煙火勳章！"];
+  } else if (state.act3Phase === "quiz") {
+    const q = MILLION_QUESTIONS[state.quizIndex];
+    lines = [`目前挑戰主角：${hero}（第 ${state.quizIndex+1} / 6 題）`, q.tag, q.q.slice(0, 26), q.q.slice(26) || "請從下方劇本欄作答，答錯隊友會給你加油提示！"];
+  } else {
+    lines = ["🎉 恭喜 6 題百萬小學堂全部過關！", `挑戰主角：${hero} 榮獲金色大獎盃！`, "• 已解鎖「12 格逐字逐句放射狀心智圖」", "• 繳交後即頒發「雙主角煙火慶典勳章」！"];
+  }
+  return updateDynamicTexture("tv_million", (ctx,w,h) => {
+    const g = ctx.createLinearGradient(0,0,0,h); g.addColorStop(0,"#2a1854"); g.addColorStop(1,"#0e152e");
+    ctx.fillStyle = g; ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle="#ffd479"; ctx.lineWidth=12; ctx.strokeRect(12,12,w-24,h-24);
+    ctx.fillStyle="#6e3bc9"; ctx.fillRect(24,24,w-48,76);
+    ctx.fillStyle="#fff8e7"; ctx.font="bold 30px 'Microsoft JhengHei', sans-serif";
+    ctx.fillText("🏆 族群共融・百萬小學堂（即時戰況）", 40, 74);
+    ctx.font="bold 25px 'Microsoft JhengHei', sans-serif";
+    lines.forEach((ln,i)=>{
+      ctx.fillStyle = i===0 ? "#ffe08a" : (i===1 ? "#7ee8fa" : "#f6efe2");
+      ctx.fillText(ln, 40, 152 + i*58);
+    });
+  });
+}
+function makeCoupletTex(id, text, vertical=true) {
+  return createCanvasTexture(id, (ctx,w,h) => {
+    ctx.fillStyle="#b81d18"; ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle="#ffd479"; ctx.lineWidth=10; ctx.strokeRect(8,8,w-16,h-16);
+    ctx.fillStyle="#16100c"; ctx.textAlign="center"; ctx.textBaseline="middle";
+    if (vertical) {
+      ctx.font="bold 76px 'Microsoft JhengHei', serif";
+      text.split("").forEach((ch,i)=>ctx.fillText(ch, w/2, 70+i*84));
+    } else {
+      ctx.font="bold 88px 'Microsoft JhengHei', serif"; ctx.fillText(text, w/2, h/2+4);
+    }
+  }, vertical?140:420, vertical?480:140);
+}
+
+// =============================================================================
+// 5. 三幕 3D 場景建置（含劇情互動後的即時 3D 物件變化）
+// =============================================================================
+let drawList = [];
+function addObj(mesh,x,y,z,rx,ry,rz,sx,sy,sz,color,matType=0,tex=null,anim=null) {
+  drawList.push({mesh,x,y,z,rx,ry,rz,sx,sy,sz,color,matType,tex,anim});
+}
+function addQCharacter(x,y,z,ry,st) {
+  const sk=[0.95,0.78,0.64], pa=st.pants||[0.18,0.22,0.34], sc=st.scale||1, anim=st.anim||null;
+  const cy=Math.cos(ry), sy=Math.sin(ry);
+  const lx=(ox,oz)=>x+ox*cy+oz*sy, lz=(ox,oz)=>z-ox*sy+oz*cy;
+  const clothTex = getArtTex(st.cloth || "cloth_han");
+  const faceTex = getArtTex(st.face || "face_han");
+  const wreathTex = getArtTex("wreath_flowers");
+  const lanternTex = getArtTex("lantern_yuanxiao");
+
+  // 雙腿與鞋
+  addObj(meshes.cyl, lx(-.14*sc,0), y+.28*sc, lz(-.14*sc,0), 0,ry,0, .14*sc,.44*sc,.14*sc, pa, 0, null, anim);
+  addObj(meshes.cyl, lx( .14*sc,0), y+.28*sc, lz( .14*sc,0), 0,ry,0, .14*sc,.44*sc,.14*sc, pa, 0, null, anim);
+  addObj(meshes.box, lx(-.14*sc,.05*sc), y+.06*sc, lz(-.14*sc,.05*sc), 0,ry,0, .16*sc,.10*sc,.22*sc, [.14,.11,.10], 0, null, anim);
+  addObj(meshes.box, lx( .14*sc,.05*sc), y+.06*sc, lz( .14*sc,.05*sc), 0,ry,0, .16*sc,.10*sc,.22*sc, [.14,.11,.10], 0, null, anim);
+
+  // 軀幹與雙臂（全面綁定 Canvas 服飾 UV 紋理！）
+  addObj(meshes.cyl, x, y+.78*sc, z, 0,ry,0, .50*sc,.64*sc,.38*sc, [1,1,1], 26, clothTex, anim);
+  addObj(meshes.cyl, x, y+.58*sc, z, 0,ry,0, .52*sc,.09*sc,.40*sc, st.belt||[.95,.76,.22], 10, null, anim);
+  const aa = st.raiseArms ? -0.9 : 0.25;
+  addObj(meshes.cyl, lx(-.33*sc,.04*sc), y+.82*sc, lz(-.33*sc,.04*sc), aa,ry,.22, .14*sc,.46*sc,.14*sc, [1,1,1], 26, clothTex, anim);
+  addObj(meshes.cyl, lx( .33*sc,.04*sc), y+.82*sc, lz( .33*sc,.04*sc), aa,ry,-.22, .14*sc,.46*sc,.14*sc, [1,1,1], 26, clothTex, anim);
+  addObj(meshes.sphere, lx(-.36*sc,.12*sc), y+.64*sc, lz(-.36*sc,.12*sc), 0,0,0, .12*sc,.12*sc,.12*sc, sk, 0, null, anim);
+  addObj(meshes.sphere, lx( .36*sc,.12*sc), y+.64*sc, lz( .36*sc,.12*sc), 0,0,0, .12*sc,.12*sc,.12*sc, sk, 0, null, anim);
+
+  // 頸與頭部（Canvas 手繪五官紅暈表情 UV 貼圖！）
+  addObj(meshes.cyl, x, y+1.12*sc, z, 0,0,0, .16*sc,.12*sc,.16*sc, sk, 0, null, anim);
+  addObj(meshes.sphere, x, y+1.38*sc, z, 0,ry,0, .46*sc,.46*sc,.46*sc, [1,1,1], 26, faceTex, anim);
+
+  if (st.feathers) for (let f=-1;f<=1;f++) addObj(meshes.cone, lx(f*.12*sc,-.05*sc), y+1.74*sc, lz(f*.12*sc,-.05*sc), 0,ry,f*.25, .09*sc,.36*sc,.04*sc, [.98,.95,.88], 0, null, anim);
+  if (st.wreathLayers) {
+    for (let l=0;l<st.wreathLayers;l++) addObj(meshes.cyl, x, y+(1.56+l*.10)*sc, z, 0,ry,0, (.52+l*.04)*sc,.09*sc,(.52+l*.04)*sc, [1,1,1], 26, wreathTex, anim);
+  }
+  if (st.lantern) addObj(meshes.sphere, lx(.44*sc,.28*sc), y+.68*sc, lz(.44*sc,.28*sc), 0,ry,0, .26*sc,.30*sc,.26*sc, [1,1,1], 27, lanternTex, anim);
+}
+function addCanvasBoard(id,x,y,z,ry,title,lines,col,artKind=null) {
+  const tex = makeBoardTex(id,title,lines,col,artKind);
+  const wTex = getArtTex("wood_grain");
+  addObj(meshes.cyl, x-Math.cos(ry)*.85, y*.5, z+Math.sin(ry)*.85, 0,0,0, .11,y,.11, [1,1,1], 26, wTex);
+  addObj(meshes.cyl, x+Math.cos(ry)*.85, y*.5, z-Math.sin(ry)*.85, 0,0,0, .11,y,.11, [1,1,1], 26, wTex);
+  addObj(meshes.box, x, y+.65, z, 0,ry,0, 2.25,1.42,.10, [1,1,1], 26, wTex);
+  addObj(meshes.plane, x+Math.sin(ry)*.06, y+.65, z+Math.cos(ry)*.06, 0,ry,0, 2.12,1.32,1, [1,1,1], 26, tex);
+}
+
+function buildAct1Scene() {
+  drawList = [];
+  const tGrass = getArtTex("grass_tex"), tPlaza = getArtTex("stone_plaza"), tBrick = getArtTex("brick_wall");
+  const tRoof = getArtTex("roof_tile"), tGoldTile = getArtTex("gold_tile"), tDoor = getArtTex("wood_door");
+  const tWood = getArtTex("wood_grain");
+
+  // 地面：草地 + 石板廣場 + 動態水波河道
+  addObj(meshes.cyl, 0, -0.10, 0, 0,0,0, 56,.10,56, [1,1,1], 26, tGrass);
+  addObj(meshes.cyl, 0, -0.02, -1.0, 0,0,0, 15.5,.08,13.5, [1,1,1], 26, tPlaza);
+  addObj(meshes.box, -2.5, -0.01, 10.6, 0,0.18,0, 24,.06,5.2, [0.14,0.48,0.68], 6);
+  [[-22,-18,12],[0,-26,15],[22,-16,13],[-24,14,11],[24,14,12]].forEach(([mx,mz,mh]) =>
+    addObj(meshes.cone, mx, mh*.45, mz, 0,0,0, mh*1.9,mh,mh*1.9, [1,1,1], 26, tGrass));
+
+  // 三合院正廳（紅磚灰縫 + 紅瓦鱗片 + 銅環木門 + 繁體春聯）
+  addObj(meshes.box, -2.2, 1.7, -7.8, 0,0,0, 8.2,3.4,3.0, [1,1,1], 26, tBrick);
+  addObj(meshes.box, -2.2, 3.65, -7.8, 0,0,0, 8.8,.65,3.5, [1,1,1], 26, tRoof);
+  addObj(meshes.box, -2.2, 1.2, -6.28, 0,0,0, 1.6,2.3,.08, [1,1,1], 26, tDoor);
+  addObj(meshes.plane, -3.22, 1.35, -6.24, 0,0,0, .36,1.65,1, [1,1,1], 26, makeCoupletTex("cpl_l","新春如意"));
+  addObj(meshes.plane, -1.18, 1.35, -6.24, 0,0,0, .36,1.65,1, [1,1,1], 26, makeCoupletTex("cpl_r","闔家平安"));
+  addObj(meshes.plane, -2.20, 2.65, -6.24, 0,0,0, 1.65,.42,1, [1,1,1], 26, makeCoupletTex("cpl_t","春到福來",false));
+
+  // ① 除夕圍爐（木紋圓桌 + 火鍋食材頂面 + 「福」字紅包 + 阿公 + 小漢 + 答對白煙與點頭）
+  addObj(meshes.cyl, -2.2, .78, -4.2, 0,0,0, 1.8,.12,1.8, [1,1,1], 26, tWood);
+  addObj(meshes.cyl, -2.2, .38, -4.2, 0,0,0, .36,.76,.36, [1,1,1], 26, tWood);
+  addObj(meshes.cyl, -2.2, .96, -4.2, 0,0,0, .68,.24,.68, [1,1,1], 26, getArtTex("hotpot_top"));
+  addObj(meshes.box, -1.65, .87, -3.85, 0,.3,0, .30,.05,.22, [1,1,1], 27, getArtTex("red_envelope"), state.fx.chuxi ? "hop" : null);
+  addQCharacter(-3.3, 0, -4.4, 0.8, { cloth:"cloth_elder", face:"face_elder", scale:1.05, anim: state.fx.chuxi ? "nod" : null });
+  addQCharacter(-1.0, 0, -3.5, -0.4, { cloth:"cloth_han", face:"face_han", lantern:true, scale:0.92, anim: state.fx.chuxi ? "nod" : null });
+  if (state.fx.chuxi) {
+    for (let i=0;i<6;i++) addObj(meshes.sphere, -2.2+(i%3-1)*.18, 1.15+(i*.14), -4.2+((i%2)-.5)*.16, 0,0,0, .18,.18,.18, [0.96,0.97,1.0], 9, null, "steam");
+  }
+
+  // ② 春節寺廟（紅磚 + 金黃琉璃瓦 + 紅木柱 + 平安雕花金香爐 + 祥雲唐裝親友 + 答對金煙與拜年彩花）
+  addObj(meshes.box, 4.6, 1.5, -7.2, 0,-.25,0, 4.4,3.0,2.8, [1,1,1], 26, tBrick);
+  addObj(meshes.box, 4.6, 3.25, -7.2, 0,-.25,0, 5.2,.55,3.4, [1,1,1], 26, tGoldTile);
+  addObj(meshes.cyl, 3.3, 1.5, -5.8, 0,0,0, .28,3.0,.28, [0.86,0.14,0.12], 2);
+  addObj(meshes.cyl, 5.9, 1.5, -5.8, 0,0,0, .28,3.0,.28, [0.86,0.14,0.12], 2);
+  addObj(meshes.cyl, 4.2, .72, -4.8, 0,0,0, .82,.72,.82, [1,1,1], 26, getArtTex("incense_gold"));
+  addQCharacter(3.3, 0, -4.2, 0.5, { cloth:"cloth_guest", face:"face_npc", raiseArms:true, anim: state.fx.chunjie ? "bow" : null });
+  if (state.fx.chunjie) {
+    for (let i=0;i<5;i++) addObj(meshes.sphere, 4.2+(i%3-1)*.14, 1.2+i*.16, -4.8, 0,0,0, .16,.16,.16, [1.0,0.88,0.45], 9, null, "steam");
+    for (let i=0;i<8;i++) addObj(meshes.box, 2.8+(i%4)*.9, 2.6+(i%3)*.4, -4.4+(i%2)*.6, .4,i,.4, .16,.16,.04, i%2===0?[1.0,.25,.20]:[1.0,.82,.22], 9, null, "petal");
+  }
+
+  // ③ 元宵牌樓 + 「元宵猜燈謎」彩繪花燈 + 答對花燈搖曳與天燈光點升空
+  addObj(meshes.cyl, 8.8, 1.8, -1.8, 0,0,0, .24,3.6,.24, [0.82,0.18,0.16], 2);
+  addObj(meshes.cyl, 8.8, 1.8,  1.4, 0,0,0, .24,3.6,.24, [0.82,0.18,0.16], 2);
+  addObj(meshes.box, 8.8, 3.45, -.2, 0,0,0, .45,.42,3.8, [1,1,1], 26, tGoldTile);
+  const lMat = state.fx.lanternLit ? 27 : 26;
+  const lTex = getArtTex("lantern_yuanxiao");
+  [-1.0, -.2, .6].forEach(lz =>
+    addObj(meshes.sphere, 8.8, 2.75, lz, 0,-1.55,0, .54,.62,.54, [1,1,1], lMat, lTex, state.fx.lanternLit ? "sway" : "bob"));
+  if (state.fx.lanternLit) {
+    [-1.2, 0, 1.2].forEach((dz,i) => addObj(meshes.cyl, 9.6, 2.8+i*.4, dz, 0,0,0, .38,.52,.38, [1.0,0.68,0.22], 9, null, "rise"));
+  }
+  addObj(meshes.cyl, 7.7, .65, -.2, 0,0,0, .9,.65,.9, [1,1,1], 26, tWood);
+  addObj(meshes.sphere, 7.7, 1.05, -.2, 0,0,0, .26,.26,.26, [0.98,0.96,0.92], 0);
+
+  // ④ 清明山坡墓園（刻字「先祖之墓」墓碑 + 答對金黃菊花綻放與白花瓣飄落）
+  addObj(meshes.sphere, 9.6, .35, 7.2, 0,0,0, 3.6,1.4,2.8, [1,1,1], 26, tGrass);
+  addObj(meshes.box, 8.4, .95, 6.4, 0,-.6,0, 1.2,1.5,.28, [1,1,1], 26, getArtTex("tombstone"));
+  addObj(meshes.box, 7.5, .45, 5.9, 0,-.6,0, 1.1,.45,.6, [1,1,1], 26, tPlaza);
+  addObj(meshes.sphere, 7.5, .82, 5.9, 0,0,0, .42,.34,.42, [1,1,1], state.fx.qingming ? 27 : 26, getArtTex("chrysanthemum"), state.fx.qingming ? "bloom" : null);
+  if (state.fx.qingming) {
+    for (let i=0;i<8;i++) addObj(meshes.box, 6.8+(i%4)*.6, 2.4+(i%3)*.3, 5.4+(i%2)*.8, .3,i,.3, .14,.14,.04, [0.98,0.96,0.90], 9, null, "petal");
+  }
+
+  // ⑤ 端午竹編蒸籠 + 綁繩粽子 + 艾草 + 傳統木造彎翹龍舟（6 人隊伍＋同步木槳＋水花＋奪標浮標）
+  addObj(meshes.cyl, 1.4, .55, 7.6, 0,0,0, .88,.55,.88, [1,1,1], 26, getArtTex("bamboo_steamer"));
+  addObj(meshes.cone, 1.4, .98, 7.6, 0,0,0, .42,.38,.42, [1,1,1], 26, getArtTex("zongzi_leaf"));
+  addObj(meshes.cone, 2.1, .90, 7.6, 0,0,0, .24,.58,.24, [1,1,1], 26, tGrass);
+
+  const tScale = getArtTex("dragon_scales"), tHead = getArtTex("dragon_head");
+  const tDrum = getArtTex("dragon_drum"), tFlag = getArtTex("dragon_flag");
+  const bx = 0.8, bz = 10.3;
+  // 修長尖頭船身（紅金龍鱗船側 + 原木甲板 + 前後尖翹船段）
+  addObj(meshes.box, bx, .28, bz, 0,0,0, 4.4,.42,1.08, [1,1,1], 26, tScale, "dragon");
+  addObj(meshes.box, bx, .50, bz, 0,0,0, 4.2,.08,.94, [1,1,1], 26, tWood, "dragon");
+  addObj(meshes.cone, bx+2.65, .44, bz, 0,0,-1.28, .92,1.25,.88, [1,1,1], 26, tScale, "dragon"); // 船首尖翹
+  addObj(meshes.cone, bx-2.65, .44, bz, 0,0, 1.28, .86,1.20,.82, [1,1,1], 26, tScale, "dragon"); // 船尾尖翹
+  // 立體昂首龍頭（彎頸 + 龍頭 + 張口下顎 + 金龍珠 + 雙角 + 雙長鬚）
+  addObj(meshes.cyl, bx+3.05, .96, bz, 0,0,-.32, .38,.92,.38, [1,1,1], 26, tScale, "dragon");
+  addObj(meshes.sphere, bx+3.28, 1.48, bz, 0,1.57,0, .68,.58,.56, [1,1,1], 26, tHead, "dragon");
+  addObj(meshes.box, bx+3.54, 1.24, bz, 0,0,-.18, .44,.16,.36, [0.88,0.22,0.16], 0, null, "dragon"); // 下顎
+  addObj(meshes.sphere, bx+3.72, 1.40, bz, 0,0,0, .18,.18,.18, [1.0,0.88,0.28], 9, null, "dragon");   // 口含金珠
+  addObj(meshes.cone, bx+3.18, 1.92, bz-.16, -.25,0,.15, .10,.46,.10, [0.96,0.78,0.22], 10, null, "dragon"); // 左角
+  addObj(meshes.cone, bx+3.18, 1.92, bz+.16,  .25,0,.15, .10,.46,.10, [0.96,0.78,0.22], 10, null, "dragon"); // 右角
+  addObj(meshes.cyl, bx+3.46, 1.38, bz-.32, .6,0,-.4, .04,.48,.04, [1.0,0.84,0.26], 10, null, "dragon");    // 左龍鬚
+  addObj(meshes.cyl, bx+3.46, 1.38, bz+.32, -.6,0,-.4, .04,.48,.04, [1.0,0.84,0.26], 10, null, "dragon");   // 右龍鬚
+  // 高翹彩繪龍尾 + 尾鰭
+  addObj(meshes.cyl, bx-3.05, .98, bz, 0,0,.38, .28,1.05,.28, [1,1,1], 26, tScale, "dragon");
+  addObj(meshes.cone, bx-3.32, 1.62, bz, 0,0,.62, .48,.62,.16, [0.98,0.76,0.20], 10, null, "dragon");
+  // 船頭旗桿 + 「端午龍舟・平安順風」繁體金字彩旗
+  addObj(meshes.cyl, bx+2.45, 1.50, bz, 0,0,0, .06,1.95,.06, [0.92,0.74,0.24], 10, null, "dragon");
+  addObj(meshes.plane, bx+2.00, 2.02, bz+.04, 0,0,0, .92,.58,1, [1,1,1], 26, tFlag, "dragon");
+  addObj(meshes.plane, bx+2.00, 2.02, bz-.04, 0,Math.PI,0, .92,.58,1, [1,1,1], 26, tFlag, "dragon");
+  // 大紅鼓 + 船頭鼓手（面向船尾擊鼓）
+  addObj(meshes.cyl, bx+1.52, .84, bz, 0,0,0, .54,.44,.54, [1,1,1], 26, tDrum, "dragon");
+  addQCharacter(bx+2.02, .48, bz, -1.57, { cloth:"cloth_rower", face:"face_npc", raiseArms:true, scale:0.74, anim:"dragon" });
+  // 船中 4 位划槳手（左右各 2 位）+ 4 支動態同步擺動木槳
+  [bx+0.65, bx-0.45].forEach(rx => {
+    addQCharacter(rx, .46, bz-.32, 1.57, { cloth:"cloth_rower", face:"face_npc", scale:0.72, anim:"dragon" });
+    addQCharacter(rx, .46, bz+.32, 1.57, { cloth:"cloth_rower", face:"face_npc", scale:0.72, anim:"dragon" });
+    addObj(meshes.box, rx, .45, bz-.72, .55,0,0, .14,1.15,.06, [1,1,1], 26, tWood, "oar_l");
+    addObj(meshes.box, rx, .45, bz+.72, -.55,0,0, .14,1.15,.06, [1,1,1], 26, tWood, "oar_r");
+  });
+  // 船尾舵手 + 長木舵
+  addQCharacter(bx-1.65, .52, bz, 1.57, { cloth:"cloth_rower", face:"face_npc", scale:0.76, anim:"dragon" });
+  addObj(meshes.box, bx-2.20, .38, bz+.22, -.35,0,.45, .12,1.35,.06, [1,1,1], 26, tWood, "dragon");
+  // 船側白色水花粒子（加油後大幅濺起）
+  [-1.2, 0.2, 1.5].forEach(sx => {
+    addObj(meshes.sphere, bx+sx, .16, bz-.68, 0,0,0, .24,.18,.24, [0.92,0.98,1.0], 9, null, "splash");
+    addObj(meshes.sphere, bx+sx, .16, bz+.68, 0,0,0, .24,.18,.24, [0.92,0.98,1.0], 9, null, "splash");
+  });
+  // 前方河面「紅白奪標浮標旗」
+  addObj(meshes.cyl, 6.2, .22, 10.1, 0,0,0, .62,.36,.62, [0.96,0.24,0.20], 0);
+  addObj(meshes.cyl, 6.2, 1.22, 10.1, 0,0,0, .06,1.85,.06, [0.96,0.96,0.96], 0);
+  addObj(meshes.plane, 6.62, 1.82, 10.1, 0,0,0, .82,.54,1, [1,1,1], 27, getArtTex("buoy_flag"));
+  addObj(meshes.plane, 6.62, 1.82, 10.08, 0,Math.PI,0, .82,.54,1, [1,1,1], 27, getArtTex("buoy_flag"));
+
+  // ⑥ 中元普渡木桌 + 「中元普渡」彩繪發光水燈 + 答對金色波光粒子
+  addObj(meshes.box, -6.8, .55, 6.2, 0,.35,0, 1.8,.85,.9, [1,1,1], 26, tWood);
+  const wlTex = getArtTex("water_lantern");
+  [-5.2, -6.8, -8.5].forEach((wx,i) => {
+    addObj(meshes.box, wx, .28, 10.2+i*.35, 0,.2,0, .60,.52,.60, [1,1,1], 27, wlTex, "drift");
+    addObj(meshes.cone, wx, .66, 10.2+i*.35, 0,.2,0, .76,.32,.76, [1,1,1], 26, tRoof, "drift");
+  });
+  if (state.fx.waterLanternDrift) {
+    for (let i=0;i<6;i++) addObj(meshes.sphere, -4.8-i*.8, .18, 9.8+(i%2)*.9, 0,0,0, .18,.18,.18, [1.0,0.85,0.42], 9, null, "shimmer");
+  }
+
+  // ⑦ 中秋木桌（雕花月餅 + 柚子皮紋）+ 月球陰影滿月 + 答對月暈光環與星光閃爍
+  addObj(meshes.cyl, -7.6, .68, -.8, 0,0,0, 1.5,.10,1.5, [1,1,1], 26, tWood);
+  addObj(meshes.cyl, -7.6, .34, -.8, 0,0,0, .30,.68,.30, [1,1,1], 26, tWood);
+  addObj(meshes.cyl, -7.9, .80, -.7, 0,0,0, .42,.14,.42, [1,1,1], 26, getArtTex("mooncake"), state.fx.zhongqiu ? "hop" : null);
+  addObj(meshes.sphere, -7.3, .88, -.9, 0,0,0, .36,.40,.36, [1,1,1], 26, getArtTex("pomelo"), state.fx.zhongqiu ? "hop" : null);
+  addObj(meshes.sphere, -16, 11.5, -14, 0,0,0, 4.0,4.0,4.0, [1,1,1], 27, getArtTex("full_moon"));
+  if (state.fx.zhongqiu) {
+    addObj(meshes.sphere, -16, 11.5, -14, 0,0,0, 5.1,5.1,5.1, [1.0,0.92,0.58], 9, null, "pulse");
+    for (let i=0;i<8;i++) addObj(meshes.sphere, -9.5-(i%4)*1.4, 3.6+(i%3)*1.1, -3.5+(i%2)*4.2, 0,0,0, .20,.20,.20, [1.0,0.95,0.68], 9, null, "twinkle");
+  }
+
+  const boardPos = [[-4.8,-5.2,0.4],[6.4,-4.6,-0.5],[9.4,-3.0,-1.5],[9.2,4.4,-2.2],[-1.4,7.4,2.8],[-9.2,6.4,2.2],[-9.2,-3.2,1.2]];
+  ACT1_SCENES.forEach((sc,i) => {
+    const [bx,bz,ang] = boardPos[i];
+    addCanvasBoard(sc.id, bx, 1.15, bz, ang, sc.title, sc.boardLines, "#c93b2b");
+  });
+}
+
+function buildAct2Scene() {
+  drawList = [];
+  const tGrass = getArtTex("grass_tex"), tPlaza = getArtTex("stone_plaza"), tWood = getArtTex("wood_grain");
+  const tThatch = getArtTex("thatch_roof"), tSoil = getArtTex("soil_furrow"), tBamboo = getArtTex("bamboo");
+  const tWreath = getArtTex("wreath_flowers");
+
+  addObj(meshes.cyl, 0, -0.10, 0, 0,0,0, 56,.10,56, [1,1,1], 26, tGrass);
+  addObj(meshes.cyl, 0, -0.02, 0.5, 0,0,0, 22,.08,22, [1,1,1], 26, tPlaza);
+  [[-20,-18,14],[0,-24,16],[20,-18,14],[-22,16,13],[22,16,13]].forEach(([mx,mz,mh]) =>
+    addObj(meshes.cone, mx, mh*.45, mz, 0,0,0, mh*1.8,mh,mh*1.8, [1,1,1], 26, tGrass));
+
+  // 部落原木屋 + 茅草頂 + 紅白菱紋門框
+  addObj(meshes.box, 0, 1.4, -12.5, 0,0,0, 6.2,2.6,3.2, [1,1,1], 26, tWood);
+  addObj(meshes.box, 0, 1.1, -10.86, 0,0,0, 1.8,2.0,.08, [1,1,1], 26, getArtTex("cloth_truku"));
+  addObj(meshes.cone, 0, 3.4, -12.5, 0,.78,0, 7.6,2.0,4.8, [1,1,1], 26, tThatch);
+
+  // ① 邵族播種祭（翻土田壟 + 答對 9 株翠綠嫩芽拔高搖曳 + 小童歡跳）
+  addObj(meshes.box, -8.4, .08, -2.6, 0,.2,0, 4.2,.16,3.2, [1,1,1], 26, tSoil);
+  for (let r=-1;r<=1;r++) {
+    addObj(meshes.box, -8.4, .20, -2.6+r*.85, 0,.2,0, 3.8,.16,.45, [1,1,1], 26, tSoil);
+    if (state.fx.sproutsGrown) {
+      for (let c=-1;c<=1;c++) addObj(meshes.cone, -8.4+c*1.0, .48, -2.6+r*.85, 0,0,0, .28,.44,.28, [1,1,1], 26, tGrass, "sprout");
+    }
+  }
+  addQCharacter(-8.2, .18, -2.4, 0.9, { cloth:"cloth_min", face:"face_min", scale:0.80, anim: state.fx.sproutsGrown ? "hop" : null });
+  addQCharacter(-9.6, .12, -3.2, 1.0, { cloth:"cloth_thao", face:"face_elder", scale:1.05, anim: state.fx.sproutsGrown ? "nod" : null });
+
+  // ② 阿美族豐年祭（地面圖騰禮儀光環 + 6 位羽毛舞者：進場慢律動、答對繞圓旋轉共舞！）
+  addObj(meshes.cyl, 0, .03, .2, 0,0,0, 6.8,.04,6.8, [1,1,1], 27, getArtTex("amis_ring"));
+  for (let i=0;i<6;i++) {
+    const a = i/6*Math.PI*2;
+    addQCharacter(Math.cos(a)*2.1, 0, .2+Math.sin(a)*2.1, -a-Math.PI/2, { cloth:"cloth_amis", face:"face_npc", feathers:true, raiseArms:true, anim:"amis_orbit" });
+  }
+
+  // ③ 太魯閣族感恩祭（紅白菱紋祭壇 + 四樣手繪供品 + 答對金色感恩光柱與族人歡呼）
+  addObj(meshes.box, 8.2, .58, -2.6, 0,-.3,0, 2.4,.96,1.2, [1,1,1], 26, getArtTex("cloth_truku"));
+  const om = state.fx.trukuOfferings ? 27 : 26;
+  addObj(meshes.box, 7.5, 1.18, -2.4, 0,-.3,0, .48,.24,.36, [1,1,1], om, getArtTex("pork_tex"));
+  addObj(meshes.cone, 8.0, 1.34, -2.6, 0,0,0, .30,.58,.30, [1,1,1], om, getArtTex("millet_tex"));
+  addObj(meshes.cyl,  8.5, 1.24, -2.7, .3,0,.5, .20,.46,.20, [1,1,1], om, getArtTex("corn_tex"));
+  addObj(meshes.sphere, 8.9, 1.18, -2.9, 0,0,0, .36,.26,.26, [1,1,1], om, getArtTex("sweet_potato"));
+  addQCharacter(9.4, 0, -1.6, -1.2, { cloth:"cloth_truku", face:"face_npc", raiseArms: state.fx.trukuOfferings, anim: state.fx.trukuOfferings ? "hop" : null });
+  if (state.fx.trukuOfferings) {
+    addObj(meshes.cyl, 8.2, 2.2, -2.6, 0,0,0, .95,2.4,.95, [1.0,0.88,0.38], 9, null, "pulse");
+  }
+
+  // ④ 卑南族大獵祭（竹節迎賓門 + 1層 vs 3層花環架與銘牌 + 答對長老旋轉致意與花瓣雨）
+  addObj(meshes.cyl, 5.2, 1.7, 7.6, 0,0,0, .24,3.4,.24, [1,1,1], 26, tBamboo);
+  addObj(meshes.cyl, 7.8, 1.7, 7.6, 0,0,0, .24,3.4,.24, [1,1,1], 26, tBamboo);
+  addObj(meshes.box, 6.5, 3.3, 7.6, 0,0,0, 3.0,.35,.35, [1,1,1], 26, tBamboo);
+  addObj(meshes.cyl, 5.6, .7, 6.6, 0,0,0, .12,1.4,.12, [1,1,1], 26, tWood);
+  addObj(meshes.cyl, 5.6, 1.42, 6.6, 0,0,0, .60,.12,.60, [1,1,1], 26, tWreath);
+  addObj(meshes.box, 5.6, .35, 6.2, 0,-2.4,0, .95,.42,.08, [1,1,1], 26, getArtTex("plaque_1"));
+  addObj(meshes.cyl, 7.4, .7, 6.6, 0,0,0, .12,1.4,.12, [1,1,1], 26, tWood);
+  addObj(meshes.cyl, 7.4, 1.38, 6.6, 0,0,0, .60,.12,.60, [1,1,1], 26, tWreath);
+  addObj(meshes.cyl, 7.4, 1.52, 6.6, 0,0,0, .66,.12,.66, [1,1,1], 26, tWreath);
+  addObj(meshes.cyl, 7.4, 1.66, 6.6, 0,0,0, .72,.12,.72, [1,1,1], 26, tWreath);
+  addObj(meshes.box, 7.4, .35, 6.2, 0,-2.4,0, 1.35,.42,.08, [1,1,1], 26, getArtTex("plaque_3"));
+  addQCharacter(6.5, 0, 8.2, 3.14, { cloth:"cloth_puyuma", face:"face_elder", wreathLayers: state.fx.puyuma3Wreath ? 3 : 1, anim: state.fx.puyuma3Wreath ? "hop" : null });
+  if (state.fx.puyuma3Wreath) {
+    const pc = [[1.0,.42,.48],[1.0,.84,.24],[.38,.86,.55],[.98,.62,.92]];
+    for (let i=0;i<8;i++) addObj(meshes.box, 5.3+(i%4)*.75, 2.8+(i%3)*.3, 6.6+(i%2)*1.2, .4,i,.4, .16,.16,.04, pc[i%4], 9, null, "petal");
+  }
+
+  // ⑤ 賽夏族祖靈祭（原木祭桌 + 三供品 + 答對暖金翠綠雙色記憶光環交融）
+  addObj(meshes.box, -6.4, .55, 7.6, 0,.4,0, 2.2,.88,1.1, [1,1,1], 26, tWood);
+  addObj(meshes.cyl, -6.9, 1.14, 7.5, .4,0,0, .06,.55,.06, [1,1,1], 26, tBamboo);
+  addObj(meshes.box, -6.9, 1.18, 7.5, 0,.4,0, .32,.20,.26, [1,1,1], 26, getArtTex("pork_tex"));
+  addObj(meshes.cyl, -6.4, 1.14, 7.6, 0,0,0, .22,.36,.22, [1,1,1], 26, tBamboo);
+  addObj(meshes.box, -5.8, 1.10, 7.7, 0,.4,0, .44,.22,.36, [1,1,1], 26, getArtTex("rice_cake"));
+  addQCharacter(-7.6, 0, 8.2, 2.4, { cloth:"cloth_saisiyat", face:"face_npc", anim: state.fx.saisiyatGlow ? "nod" : null });
+  if (state.fx.saisiyatGlow) {
+    addObj(meshes.cyl, -6.4, 1.75, 7.6, .35,0,0, 1.6,.08,1.6, [1.0,0.82,0.28], 9, null, "dual_ring");
+    addObj(meshes.cyl, -6.4, 1.95, 7.6, -.35,0,0, 1.6,.08,1.6, [0.32,0.92,0.74], 9, null, "dual_ring");
+  }
+
+  const bpos = [[-10.2,-0.5,1.2],[0,-3.8,0],[10.2,-0.5,-1.2],[8.4,9.8,-2.5],[-8.4,9.8,2.5]];
+  ACT2_SCENES.forEach((sc,i) => {
+    const [bx,bz,ang] = bpos[i];
+    addCanvasBoard(sc.id, bx, 1.15, bz, ang, sc.title, sc.boardLines, "#1f8a75");
+  });
+}
+
+function buildAct3Scene() {
+  drawList = [];
+  const tWood = getArtTex("wood_grain"), tBamboo = getArtTex("bamboo");
+  addObj(meshes.cyl, 0, -0.10, 0, 0,0,0, 44,.10,44, [1,1,1], 26, getArtTex("stone_plaza"));
+  addObj(meshes.cyl, 0, 0.04, -1.5, 0,0,0, 15.5,.14,15.5, [1,1,1], 27, getArtTex("stage_star"));
+  addObj(meshes.cyl, 0, 0.30, -4.6, 0,0,0, 7.4,.42,4.8, [1,1,1], 26, getArtTex("stage_star"));
+
+  // 動態即時更新的百萬小學堂電視牆 + 跑馬燈泡金屬框
+  const tvTex = updateAct3TV();
+  addObj(meshes.box, 0, 2.8, -7.2, 0,0,0, 7.8,4.2,.24, [1,1,1], 27, getArtTex("tv_frame"));
+  addObj(meshes.plane, 0, 2.8, -7.06, 0,0,0, 7.2,3.6,1, [1,1,1], 27, tvTex);
+
+  [-4.4,-2.2,2.2,4.4].forEach((lx,i) =>
+    addObj(meshes.sphere, lx, 4.9, -6.8, 0,0,0, .55,.55,.55, i%2===0?[1.0,.82,.28]:[.36,.92,.98], 9, null, "bob"));
+  // 刻字「百萬小學堂」金色大獎盃
+  addObj(meshes.cyl, 0, 1.05, -5.4, 0,0,0, .78,.95,.78, [1,1,1], 26, getArtTex("trophy_gold"));
+  addObj(meshes.sphere, 0, 1.72, -5.4, 0,0,0, .78,.66,.78, [1.0,0.84,0.28], 10, null, "bob");
+
+  // 雙主角全套高精細貼圖同框 + 選中主角腳下金色聚光紋環
+  addQCharacter(-1.6, .52, -3.6, 0.15, { cloth:"cloth_han", face:"face_han", lantern:true, raiseArms: state.quizRole==="han", scale:1.06 });
+  addQCharacter( 1.6, .52, -3.6, -0.15, { cloth:"cloth_min", face:"face_min", feathers:true, raiseArms: state.quizRole==="min", scale:1.06 });
+  addObj(meshes.cyl, state.quizRole==="min" ? 1.6 : -1.6, .53, -3.6, 0,0,0, 1.5,.04,1.5, [1.0,0.84,0.28], 9);
+
+  // 左翼 P.85 漢人神明廳縮影（紅木桌 + 「歷代祖先」牌位 + 平安雕花金香爐）
+  addObj(meshes.box, -6.6, .65, -2.2, 0,.45,0, 1.8,1.1,.9, [1,1,1], 26, tWood);
+  addObj(meshes.box, -6.7, 1.52, -2.3, 0,.45,0, .48,.66,.12, [1,1,1], 26, getArtTex("ancestor_tablet"));
+  addObj(meshes.cyl, -6.4, 1.32, -1.9, 0,0,0, .38,.28,.38, [1,1,1], 26, getArtTex("incense_gold"));
+
+  // 右翼 P.85 賽夏族祖靈祭縮影（原木桌 + 竹籤串豬肉 + 竹節酒杯 + 白糯米糕）
+  addObj(meshes.box,  6.6, .65, -2.2, 0,-.45,0, 1.8,1.1,.9, [1,1,1], 26, tWood);
+  addObj(meshes.box,  6.3, 1.32, -2.1, 0,-.45,0, .34,.20,.26, [1,1,1], 26, getArtTex("pork_tex"));
+  addObj(meshes.cyl,  6.6, 1.34, -2.2, 0,0,0, .22,.34,.22, [1,1,1], 26, tBamboo);
+  addObj(meshes.box,  7.0, 1.30, -2.3, 0,-.45,0, .40,.22,.34, [1,1,1], 26, getArtTex("rice_cake"));
+
+  // 4 座圖文並茂彩繪習作展板
+  const artKinds = ["migong", "pingxi", "xinpu", "lanyu"];
+  ACT3_BOARDS.forEach((b, i) => {
+    const ang = Math.atan2(-b.pos[0], -b.pos[2]);
+    addCanvasBoard(b.id, b.pos[0], 1.1, b.pos[2], ang, b.title, b.boardLines, "#2c78b8", artKinds[i]);
+  });
+}
+
+// =============================================================================
+// 6. RPG 劇本推進引擎（活在故事裡的核心流程）
+// =============================================================================
+function setCameraTarget(c) {
+  state.targetCam = { x: c.x, y: c.y, z: c.z, yaw: c.yaw, pitch: c.pitch };
+}
+
+function updateTopHUD() {
+  const rb = document.getElementById("hud-role-badge");
+  const ttl = document.getElementById("hud-act-title");
+  const progEl = document.getElementById("story-progress");
+  document.getElementById("hud-student-label").textContent = state.seatLabel;
+  ["btn-act-1","btn-act-2","btn-act-3"].forEach((id,i) => document.getElementById(id).classList.toggle("active", state.act === i+1));
+  document.getElementById("btn-open-mm-hud").style.display = (state.quizPassed || state.mmSubmitted) ? "inline-block" : "none";
+  document.getElementById("btn-open-badge-hud").style.display = state.mmSubmitted ? "inline-block" : "none";
+
+  progEl.innerHTML = "";
+  if (state.act === 1) {
+    rb.textContent = "主角：小漢（漢人）"; rb.className = "role-badge";
+    ttl.textContent = `第一幕：小漢的一年（第 ${state.stepIdx+1}/7 幕景）`;
+    ACT1_SCENES.forEach((s,i) => {
+      const sp = document.createElement("span");
+      sp.className = "sp-chip" + (i < state.stepIdx ? " done" : (i === state.stepIdx ? " now" : ""));
+      sp.textContent = s.short; progEl.appendChild(sp);
+    });
+  } else if (state.act === 2) {
+    rb.textContent = "主角：小民（含小漢前世記憶）"; rb.className = "role-badge min";
+    ttl.textContent = `第二幕：小民的部落記憶（第 ${state.stepIdx+1}/5 幕景）`;
+    ACT2_SCENES.forEach((s,i) => {
+      const sp = document.createElement("span");
+      sp.className = "sp-chip" + (i < state.stepIdx ? " done" : (i === state.stepIdx ? " now" : ""));
+      sp.textContent = s.short; progEl.appendChild(sp);
+    });
+  } else {
+    rb.textContent = "雙主角：小漢 ＋ 小民"; rb.className = "role-badge dual";
+    ttl.textContent = state.quizPassed ? "第三幕：百萬小學堂全破 🎉" : "第三幕：雙主角百萬小學堂";
+    for (let i=0;i<6;i++) {
+      const sp = document.createElement("span");
+      sp.className = "sp-chip" + (state.quizPassed || (state.act3Phase==="quiz" && i < state.quizIndex) ? " done" : (state.act3Phase==="quiz" && i === state.quizIndex ? " now" : ""));
+      sp.textContent = `Q${i+1}`; progEl.appendChild(sp);
+    }
+  }
+}
+
+function renderStoryStep() {
+  const dock = document.getElementById("story-dock");
+  const vig = document.getElementById("flashback-vignette");
+  const spEl = document.getElementById("dock-speaker");
+  const chEl = document.getElementById("dock-chapter");
+  const txtEl = document.getElementById("dock-text");
+  const cmpEl = document.getElementById("dock-compare");
+  const chBox = document.getElementById("dock-choices");
+  const fbEl = document.getElementById("dock-feedback");
+  const btnNext = document.getElementById("dock-btn-next");
+  const btnBoard = document.getElementById("dock-btn-board");
+  const btnLook = document.getElementById("dock-btn-look");
+
+  dock.style.display = "block";
+  fbEl.className = ""; fbEl.textContent = "";
+  chBox.innerHTML = "";
+  chBox.style.display = "flex";
+  btnLook.style.display = "none";
+  state.stepCompleted = false;
+
+  if (state.act === 1 || state.act === 2) {
+    const arr = state.act === 1 ? ACT1_SCENES : ACT2_SCENES;
+    const sc = arr[state.stepIdx];
+    const isAct2 = state.act === 2;
+
+    state.targetSky = sc.sky;
+    state.targetTint = sc.tint;
+    setCameraTarget(sc.cam);
+    dock.classList.toggle("flashback", isAct2);
+    vig.classList.toggle("on", isAct2);
+
+    spEl.textContent = sc.speaker;
+    spEl.className = isAct2 ? "speaker-pill mem" : "speaker-pill";
+    chEl.textContent = sc.title;
+    txtEl.innerHTML = sc.intro;
+
+    if (isAct2) {
+      cmpEl.style.display = "grid";
+      document.getElementById("cmp-han").innerHTML = `<b>前世記憶</b><br>${sc.hanMem}`;
+      document.getElementById("cmp-min").innerHTML = `<b>部落現場</b><br>${sc.minNow}`;
+    } else {
+      cmpEl.style.display = "none";
+    }
+
+    btnBoard.style.display = "inline-block";
+    btnBoard.onclick = () => openBoardZoom(sc.id, sc.title);
+    btnNext.style.display = "none";
+
+    sc.choices.forEach(choice => {
+      const b = document.createElement("button");
+      b.className = "dock-choice-btn";
+      b.textContent = choice.label;
+      b.onclick = () => {
+        if (choice.ok) {
+          chBox.style.display = "none";
+          fbEl.className = "ok";
+          fbEl.innerHTML = `<div style="font-size:12px; color:#ffd479; font-weight:800; margin-bottom:4px;">📖 劇情演進・體驗札記</div>${choice.reply}`;
+          state.stepCompleted = true;
+          // 觸發全部 12 站專屬 3D 動作、環境粒子、音效與微幅聚焦鏡頭！
+          if (choice.fx === "chuxi") { state.fx.chuxi = true; buildAct1Scene(); }
+          if (choice.fx === "chunjie") { state.fx.chunjie = true; buildAct1Scene(); }
+          if (choice.fx === "yuanxiao") { state.fx.lanternLit = true; buildAct1Scene(); }
+          if (choice.fx === "qingming") { state.fx.qingming = true; buildAct1Scene(); }
+          if (choice.fx === "duanwu") { state.fx.dragonSurge = 1; }
+          if (choice.fx === "zhongyuan") { state.fx.waterLanternDrift = 1; buildAct1Scene(); }
+          if (choice.fx === "zhongqiu") { state.fx.zhongqiu = true; buildAct1Scene(); }
+          if (choice.fx === "thao") { state.fx.sproutsGrown = true; buildAct2Scene(); }
+          if (choice.fx === "amis") { state.fx.amisDance = true; }
+          if (choice.fx === "truku") { state.fx.trukuOfferings = true; buildAct2Scene(); }
+          if (choice.fx === "puyuma") { state.fx.puyuma3Wreath = true; buildAct2Scene(); }
+          if (choice.fx === "saisiyat") { state.fx.saisiyatGlow = true; buildAct2Scene(); }
+          playFestivalSFX(choice.fx);
+          // 鏡頭平順微幅拉近聚焦動作
+          const fxDirX = -Math.sin(state.targetCam.yaw), fxDirZ = -Math.cos(state.targetCam.yaw);
+          state.targetCam.x += fxDirX * 0.55;
+          state.targetCam.z += fxDirZ * 0.55;
+          saveLocalProgress();
+
+          btnNext.style.display = "inline-block";
+          const isLast = state.stepIdx === arr.length - 1;
+          btnNext.textContent = isLast
+            ? (state.act === 1 ? "⏳ 進入跨年轉生（第二幕）▶" : "🏆 記憶融合！前往第三幕 ▶")
+            : `前往下一個節慶：${arr[state.stepIdx+1].short} ▶`;
+          btnNext.onclick = () => {
+            if (!isLast) {
+              state.stepIdx++;
+              updateTopHUD();
+              renderStoryStep();
+            } else if (state.act === 1) {
+              openActReview(1, () => openModal("transition-modal"));
+            } else {
+              openActReview(2, () => startAct3());
+            }
+          };
+        } else {
+          b.classList.add("err");
+          fbEl.className = "err"; fbEl.innerHTML = choice.reply;
+        }
+      };
+      chBox.appendChild(b);
+    });
+    updateTopHUD();
+    return;
+  }
+
+  // ===== 第三幕：雙主角同場・百萬小學堂劇本演出 =====
+  dock.classList.remove("flashback");
+  vig.classList.remove("on");
+  cmpEl.style.display = "none";
+  state.targetSky = [0.09, 0.13, 0.28];
+  state.targetTint = [0.96, 0.94, 1.0];
+
+  if (state.act3Phase === "intro") {
+    setCameraTarget({ x: 0, y: 1.85, z: 3.2, yaw: 0, pitch: -0.02 });
+    spEl.textContent = "🏮 小漢 × 🪶 小民（舞台中央）"; spEl.className = "speaker-pill min";
+    chEl.textContent = "第三幕・雙主角相見";
+    txtEl.innerHTML = "<b>小漢</b>與<b>小民</b>在慶典舞台上擊掌相見！<br>「原來不管是漢人的農閒節慶，還是原住民族的傳統祭典，都含有<b>感謝天地、敬神祭祖、家人團圓</b>的心意！」<br>現在請選擇你要扮演哪一位主角，站上<b>百萬小學堂</b>搶答席挑戰 6 題習作題（另一位會在場邊為你加油）！";
+    btnBoard.style.display = "inline-block";
+    btnBoard.onclick = () => openBoardZoom("tv_million", "百萬小學堂說明牆");
+    btnNext.style.display = "none";
+
+    [
+      { role: "han", label: "🏮 我要扮演「小漢」登台挑戰！（隊友「小民」場邊加油）" },
+      { role: "min", label: "🪶 我要扮演「小民」登台挑戰！（隊友「小漢」場邊加油）" }
+    ].forEach(item => {
+      const b = document.createElement("button");
+      b.className = "dock-choice-btn";
+      b.textContent = item.label;
+      b.onclick = () => {
+        state.quizRole = item.role;
+        state.quizIndex = 0;
+        state.act3Phase = "quiz";
+        buildAct3Scene();
+        renderStoryStep();
+      };
+      chBox.appendChild(b);
+    });
+  } else if (state.act3Phase === "quiz") {
+    setCameraTarget({ x: 0, y: 2.0, z: 1.8, yaw: 0, pitch: 0.04 });
+    const qObj = MILLION_QUESTIONS[state.quizIndex];
+    const hero = state.quizRole === "han" ? "🏮 小漢" : "🪶 小民";
+    const buddy = state.quizRole === "han" ? "🪶 小民" : "🏮 小漢";
+    spEl.textContent = `${hero} 登台搶答（隊友：${buddy}）`;
+    spEl.className = state.quizRole === "min" ? "speaker-pill min" : "speaker-pill";
+    chEl.textContent = `${qObj.tag}（第 ${state.quizIndex+1}/6 題）`;
+    txtEl.innerHTML = `<b>題目：</b>${qObj.q}`;
+
+    btnBoard.style.display = "inline-block";
+    btnBoard.textContent = "🖼️ 放大本題習作展板";
+    btnBoard.onclick = () => {
+      const bd = ACT3_BOARDS.find(x => x.id === qObj.boardId);
+      openBoardZoom(qObj.boardId, bd ? bd.title : "習作展板");
+    };
+    btnLook.style.display = "inline-block";
+    btnLook.onclick = () => {
+      const bd = ACT3_BOARDS.find(x => x.id === qObj.boardId);
+      if (bd) setCameraTarget({ x: bd.pos[0]*0.45, y: 1.8, z: bd.pos[2]+2.6, yaw: Math.atan2(-bd.pos[0]*0.55, 2.6), pitch: 0 });
+      showToast("👀 鏡頭已轉向對應的習作展板！看完可繼續作答");
+    };
+    btnNext.style.display = "none";
+
+    qObj.opts.forEach((txt, idx) => {
+      const b = document.createElement("button");
+      b.className = "dock-choice-btn";
+      b.textContent = `${["A","B","C","D"][idx]}. ${txt}`;
+      b.onclick = () => {
+        if (idx === qObj.ans) {
+          chBox.style.display = "none";
+          state.fx.stageCelebrate = 2.0; buildAct3Scene();
+          fbEl.className = "ok";
+          fbEl.innerHTML = `<div style="font-size:12px; color:#ffd479; font-weight:800; margin-bottom:4px;">🎤 節目現場播報</div>🎉 舞台彩燈大亮！${buddy}高興地跳起來擊掌：「太厲害了，${hero}穩穩拿下第 ${state.quizIndex+1} 關！」`;
+          btnNext.style.display = "inline-block";
+          btnNext.textContent = state.quizIndex === MILLION_QUESTIONS.length - 1 ? "🏆 6 題全破！領取心智圖獎勵 ▶" : "➡️ 挑戰下一題 ▶";
+          btnNext.onclick = () => {
+            if (state.quizIndex < MILLION_QUESTIONS.length - 1) {
+              state.quizIndex++;
+              updateAct3TV();
+              renderStoryStep();
+            } else {
+              state.quizPassed = true;
+              state.act3Phase = "win";
+              updateAct3TV();
+              saveLocalProgress();
+              renderStoryStep();
+            }
+          };
+        } else {
+          state.quizWrongCount++;
+          b.classList.add("err");
+          fbEl.className = "err";
+          fbEl.textContent = `💪 ${buddy}跑來拍拍你的肩：「別氣餒，再試一次！${qObj.tip}」`;
+        }
+      };
+      chBox.appendChild(b);
+    });
+  } else {
+    setCameraTarget({ x: 0, y: 1.9, z: 3.4, yaw: 0, pitch: 0.02 });
+    spEl.textContent = "🏆 雙主角慶典時刻"; spEl.className = "speaker-pill";
+    chEl.textContent = "百萬小學堂挑戰成功！";
+    txtEl.innerHTML = "🎉 恭喜完成 6 題習作百萬小學堂！小漢與小民高舉金色獎盃，正式為你解鎖<b>「12 格逐字逐句課文心智圖」</b>！";
+    btnBoard.style.display = "none";
+    btnNext.style.display = "inline-block";
+    btnNext.textContent = "📋 進行第三幕結尾複習（4 題）▶";
+    btnNext.onclick = () => openActReview(3, () => openMindMap());
+  }
+  updateTopHUD();
+}
+
+// =============================================================================
+// 6.5 3D 實景空拍前導動畫（旁白唸完才換段 + Web Audio 雙文化配樂 + 一鏡到底降落）
+// =============================================================================
+const INTRO_SEGMENTS = [
+  {
+    minDur: 4.5, maxDur: 11.0, scene: 1,
+    kicker: "康軒四上社會 4-2《傳統的節慶》序曲",
+    text: "同一片家鄉的土地，乘載著不同族群的節慶記憶。",
+    sky: [0.16, 0.22, 0.36], tint: [1.0, 0.94, 0.86]
+  },
+  {
+    minDur: 5.5, maxDur: 13.0, scene: 1,
+    kicker: "第一篇・漢人的農閒節慶（P.82–84）",
+    text: "漢人配合季節農事，在農閒時間圍爐、賞花燈、划龍舟、放水燈、賞月團圓。",
+    sky: [0.12, 0.18, 0.32], tint: [1.0, 0.92, 0.82]
+  },
+  {
+    minDur: 6.0, maxDur: 13.5, scene: 2,
+    kicker: "第二篇・原住民族的祭典（P.80–81、85）",
+    text: "原住民族順應自然與季節，透過播種、豐年、感恩、大獵與祖靈祭典，感謝天地與祖先。",
+    sky: [0.36, 0.62, 0.86], tint: [1.0, 0.98, 0.94]
+  },
+  {
+    minDur: 4.5, maxDur: 11.5, scene: 1,
+    kicker: "故事即將開始・小漢 × 小民",
+    text: "現在，你將化身小漢與小民，走進劇本體驗家鄉的傳統節慶！",
+    sky: [0.18, 0.14, 0.24], tint: [1.0, 0.88, 0.74]
+  }
+];
+
+let introAudioCtx = null, introMasterGain = null, introMusicTimer = null;
+let currentIntroUtterance = null; // 防止瀏覽器 GC 導致 onend 不觸發
+
+function stopIntroAudio() {
+  if (introMusicTimer) { clearInterval(introMusicTimer); introMusicTimer = null; }
+  currentIntroUtterance = null;
+  try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+  try {
+    if (introMasterGain && introAudioCtx) {
+      introMasterGain.gain.setTargetAtTime(0.0001, introAudioCtx.currentTime, 0.2);
+    }
+  } catch (e) {}
+}
+
+function speakIntroLine(text, segIdx) {
+  if (state.introMuted || !window.speechSynthesis) {
+    state.introVoiceDone = true;
+    return;
+  }
+  state.introVoiceDone = false;
+  try {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    currentIntroUtterance = u;
+    u.lang = "zh-TW";
+    u.rate = 1.05;
+    u.pitch = 1.02;
+    u.onend = () => { if (state.introSeg === segIdx) state.introVoiceDone = true; };
+    u.onerror = () => { if (state.introSeg === segIdx) state.introVoiceDone = true; };
+    window.speechSynthesis.speak(u);
+  } catch (e) {
+    state.introVoiceDone = true;
+  }
+}
+
+function startIntroMusic() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!introAudioCtx) introAudioCtx = new AC();
+    if (introAudioCtx.state === "suspended") introAudioCtx.resume();
+    introMasterGain = introAudioCtx.createGain();
+    introMasterGain.gain.value = state.introMuted ? 0.0 : 0.11;
+    introMasterGain.connect(introAudioCtx.destination);
+
+    // 五聲音階頻率（C5, D5, E5, G5, A5, C6）
+    const penta = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50];
+    const melody = [0, 2, 3, 4, 3, 2, 1, 2, 3, 5, 4, 3, 2, 1, 0, 2];
+    let step = 0;
+
+    const playNote = () => {
+      if (!state.introActive || !introAudioCtx || !introMasterGain) return;
+      const now = introAudioCtx.currentTime;
+      const isTribal = state.introSeg === 2;
+
+      const osc = introAudioCtx.createOscillator();
+      const g = introAudioCtx.createGain();
+      osc.type = isTribal ? "sine" : "triangle";
+      osc.frequency.setValueAtTime(penta[melody[step % melody.length]], now);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.exponentialRampToValueAtTime(0.32, now + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+      osc.connect(g); g.connect(introMasterGain);
+      osc.start(now); osc.stop(now + 0.6);
+
+      if (isTribal || step % 2 === 0) {
+        const drum = introAudioCtx.createOscillator();
+        const dg = introAudioCtx.createGain();
+        drum.type = "sine";
+        drum.frequency.setValueAtTime(isTribal ? 125 : 95, now);
+        drum.frequency.exponentialRampToValueAtTime(48, now + 0.18);
+        dg.gain.setValueAtTime(isTribal ? 0.50 : 0.20, now);
+        dg.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        drum.connect(dg); dg.connect(introMasterGain);
+        drum.start(now); drum.stop(now + 0.24);
+      }
+      step++;
+    };
+    playNote();
+    introMusicTimer = setInterval(playNote, 560);
+  } catch (e) {}
+}
+
+function enterIntroSegment(idx) {
+  if (idx >= INTRO_SEGMENTS.length) {
+    finishIntroToAct1();
+    return;
+  }
+  state.introSeg = idx;
+  state.introSegElapsed = 0;
+  const seg = INTRO_SEGMENTS[idx];
+  document.getElementById("intro-kicker").textContent = seg.kicker;
+  document.getElementById("intro-subtitle").textContent = seg.text;
+  state.targetSky = seg.sky;
+  state.targetTint = seg.tint;
+  if (seg.scene === 2) { state.act = 2; buildAct2Scene(); }
+  else { state.act = 1; buildAct1Scene(); }
+  if (idx === INTRO_SEGMENTS.length - 1) {
+    document.getElementById("intro-overlay").classList.add("retreat");
+  }
+  speakIntroLine(seg.text, idx);
+}
+
+function startIntroAnimation() {
+  const uid = document.getElementById("student-id-input").value.trim();
+  if (uid) { state.studentId = uid; state.seatLabel = resolveSeatLabel(uid); }
+  document.getElementById("launch-screen").classList.add("hidden");
+  document.getElementById("hud").style.display = "none";
+  document.getElementById("story-dock").style.display = "none";
+
+  const ov = document.getElementById("intro-overlay");
+  ov.classList.remove("retreat");
+  ov.classList.add("active");
+  document.getElementById("intro-progress-fill").style.width = "0%";
+
+  state.started = true;
+  state.paused = false;
+  state.introActive = true;
+  state.introTime = 0;
+  state.introSeg = -1;
+  state.introSegElapsed = 0;
+  state.introVoiceDone = false;
+  state.act = 1;
+  buildAct1Scene();
+  startIntroMusic();
+  enterIntroSegment(0);
+}
+
+function updateIntroTimeline(dt) {
+  state.introTime += dt;
+  state.introSegElapsed += dt;
+  const idx = state.introSeg;
+  if (idx < 0 || idx >= INTRO_SEGMENTS.length) return;
+  const seg = INTRO_SEGMENTS[idx];
+  const p = Math.min(1, state.introSegElapsed / seg.minDur);
+
+  // 進度條平滑推進（每段佔 25%）
+  const pct = ((idx + p * 0.96) / INTRO_SEGMENTS.length) * 100;
+  document.getElementById("intro-progress-fill").style.width = Math.min(100, pct) + "%";
+
+  // 空拍運鏡曲線（隨該段自然延展，絕不僵住）
+  const se = state.introSegElapsed;
+  if (idx === 0) {
+    const a = -0.35 + se * 0.14;
+    state.cam.x = Math.sin(a) * 14.5;
+    state.cam.z = Math.cos(a) * 14.5;
+    state.cam.y = Math.max(6.2, 8.4 - se * 0.28);
+    state.cam.yaw = a;
+    state.cam.pitch = -0.42;
+  } else if (idx === 1) {
+    const a = 0.30 + se * 0.30;
+    state.cam.x = Math.sin(a) * 11.5;
+    state.cam.z = Math.cos(a) * 11.5;
+    state.cam.y = 4.6 + Math.sin(se * 0.6) * 0.9;
+    state.cam.yaw = a;
+    state.cam.pitch = -0.28;
+  } else if (idx === 2) {
+    const a = -0.8 + se * 0.34;
+    state.cam.x = Math.sin(a) * 13.0;
+    state.cam.z = Math.cos(a) * 13.0;
+    state.cam.y = Math.max(4.4, 6.4 - se * 0.24);
+    state.cam.yaw = a;
+    state.cam.pitch = -0.34;
+  } else {
+    // 最後一段：黑邊退場＋一鏡到底俯衝降落至除夕圓桌
+    const ease = 1 - Math.pow(1 - p, 3);
+    const startC = { x: -2.2, y: 10.2, z: 10.8, yaw: 0.0, pitch: -0.56 };
+    const endC = ACT1_SCENES[0].cam;
+    state.cam.x = startC.x + (endC.x - startC.x) * ease;
+    state.cam.y = startC.y + (endC.y - startC.y) * ease;
+    state.cam.z = startC.z + (endC.z - startC.z) * ease;
+    state.cam.yaw = startC.yaw + (endC.yaw - startC.yaw) * ease;
+    state.cam.pitch = startC.pitch + (endC.pitch - startC.pitch) * ease;
+  }
+
+  // 等「最短秒數已達 且 旁白確實唸完」或超過安全上限 maxDur，才切下一段！
+  const voiceFinished = state.introVoiceDone || state.introMuted || (window.speechSynthesis && !window.speechSynthesis.speaking && se > 2.2);
+  if ((se >= seg.minDur && voiceFinished) || se >= seg.maxDur) {
+    enterIntroSegment(idx + 1);
+  }
+}
+
+function playFestivalSFX(fx) {
+  if (state.introMuted) return;
+  if (fx === "duanwu") { playDragonDrumBeat(); return; }
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!introAudioCtx) introAudioCtx = new AC();
+    if (introAudioCtx.state === "suspended") introAudioCtx.resume();
+    const notesMap = {
+      chuxi: [523, 659, 784, 1046], chunjie: [587, 784, 880, 1174],
+      yuanxiao: [880, 1046, 1318], qingming: [392, 440, 523],
+      zhongyuan: [330, 392, 494], zhongqiu: [523, 587, 659, 784],
+      thao: [440, 554, 659], amis: [220, 330, 440, 523],
+      truku: [392, 523, 659], puyuma: [262, 392, 523, 659],
+      saisiyat: [440, 523, 659, 880]
+    };
+    const notes = notesMap[fx] || [523, 659, 784];
+    notes.forEach((freq, i) => {
+      const t0 = introAudioCtx.currentTime + i * 0.14;
+      const osc = introAudioCtx.createOscillator();
+      const g = introAudioCtx.createGain();
+      osc.type = (fx === "amis" || fx === "puyuma") ? "triangle" : "sine";
+      osc.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(0.16, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.42);
+      osc.connect(g); g.connect(introAudioCtx.destination);
+      osc.start(t0); osc.stop(t0 + 0.45);
+    });
+  } catch (e) {}
+}
+
+function playDragonDrumBeat() {
+  if (state.introMuted) return;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!introAudioCtx) introAudioCtx = new AC();
+    if (introAudioCtx.state === "suspended") introAudioCtx.resume();
+    // 8 拍「咚咚咚！咚咚咚！」龍舟鼓聲節奏
+    const offsets = [0, 0.24, 0.48, 0.88, 1.12, 1.36, 1.76, 2.00];
+    offsets.forEach((sec, i) => {
+      const t0 = introAudioCtx.currentTime + sec;
+      const osc = introAudioCtx.createOscillator();
+      const g = introAudioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(i % 3 === 0 ? 150 : 120, t0);
+      osc.frequency.exponentialRampToValueAtTime(46, t0 + 0.19);
+      g.gain.setValueAtTime(0.35, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.22);
+      osc.connect(g); g.connect(introAudioCtx.destination);
+      osc.start(t0); osc.stop(t0 + 0.24);
+    });
+  } catch (e) {}
+}
+
+function finishIntroToAct1() {
+  state.introActive = false;
+  stopIntroAudio();
+  const ov = document.getElementById("intro-overlay");
+  ov.classList.remove("active", "retreat");
+  document.getElementById("hud").style.display = "flex";
+  startAct1();
+}
+
+// =============================================================================
+// 6.8 每幕結尾快問快答複習（時間、目的、原住民族別）＋ 三幕總表
+// =============================================================================
+const ACT_REVIEW_DATA = {
+  1: {
+    badge: "第一幕結尾複習｜漢人的節慶（P.82–84）",
+    title: "🏮 第一幕總複習：漢人 7 大節慶的時間與目的",
+    cols: ["節慶", "時間（國／農曆）", "主要目的與習俗"],
+    rows: [
+      { id: "r1_1", cells: ["除夕", { cal:"lunar", txt:"12 月 30 日或 29 日" }, "與家人圍爐團圓、發壓歲錢祝福平安健康長大"] },
+      { id: "r1_2", cells: ["春節", { cal:"lunar", txt:"1 月 1 日" }, "農曆新年開始，拜年、到寺廟祈求平安順利"] },
+      { id: "r1_3", cells: ["元宵節", { cal:"lunar", txt:"1 月 15 日" }, "春節尾聲，舉辦燈會、猜燈謎、吃元宵"] },
+      { id: "r1_4", cells: ["清明節", { cal:"solar", txt:"4 月 5 日或 4、6 日", maskKey:"q1_0" }, "掃墓祭祖，懷念與感恩祖先"] },
+      { id: "r1_5", cells: ["端午節", { cal:"lunar", txt:"5 月 5 日" }, { txt:"配戴香包、插艾草防蚊蟲疾病祈求健康平安；吃粽子、划龍舟", maskKey:"q1_1" }] },
+      { id: "r1_6", cells: ["中元節", { cal:"lunar", txt:"7 月 15 日" }, { txt:"祭拜孤魂、放水燈（基隆放水燈），傳達「博愛的精神」", maskKey:"q1_2" }] },
+      { id: "r1_7", cells: ["中秋節", { cal:"lunar", txt:"8 月 15 日" }, { txt:"團圓賞月、吃月餅與柚子（吃柚子保佑平安）", maskKey:"q1_3" }] }
+    ],
+    questions: [
+      { maskKey:"q1_0", q:"【時間考點】漢人 7 大節慶中，哪一個不是農曆，而是「國曆 4 月 5 日（或 4、6 日）」？",
+        opts:["清明節（國曆 4/5 左右）", "端午節（國曆 5/5）", "中秋節（國曆 8/15）"], ans:0,
+        hint:"💡 翻看課本 P.83：掃墓祭祖的清明節是用「國曆」計算喔！" },
+      { maskKey:"q1_1", q:"【目的考點】農曆 5 月 5 日端午節天氣炎熱易生蚊蟲與疾病，人們配戴香包、門口插艾草的目的是？",
+        opts:["慶祝農曆新年開始", "祈求健康平安（防蚊蟲與疾病），並吃粽子、划龍舟", "普渡亡靈傳達博愛精神"], ans:1,
+        hint:"💡 看看課本 P.83 端午節：香包與艾草是用來驅蟲防病、祈求健康平安的！" },
+      { maskKey:"q1_2", q:"【目的考點】農曆 7 月 15 日中元節透過祭拜孤魂、放水燈等普渡習俗，主要傳達人們什麼精神？",
+        opts:["博愛的精神", "狩獵傳承的精神", "猜燈謎的樂趣"], ans:0,
+        hint:"💡 翻看課本 P.84 中元節：基隆放水燈普渡亡靈，傳達的是「博愛的精神」喔！" },
+      { maskKey:"q1_3", q:"【目的考點】農曆 8 月 15 日中秋節與家人團圓賞月吃月餅，還會吃「柚子」代表什麼意思？",
+        opts:["代表地位崇高", "有保佑平安的意思", "代表作物快速發芽"], ans:1,
+        hint:"💡 翻看課本 P.84 中秋節：吃柚子有「保佑平安」的意思！" }
+    ],
+    passMsg: "太棒了！你已經牢記漢人 7 大節慶的國／農曆時間與目的，準備好進入跨年轉生囉！",
+    nextLabel: "⏳ 進入跨年轉生（第二幕）▶"
+  },
+  2: {
+    badge: "第二幕結尾複習｜原住民族的祭典（P.80–81、85）",
+    title: "🪶 第二幕總複習：原住民族 5 大祭典的族群、時間與目的",
+    cols: ["哪一族", "祭典名稱", "時間（國曆）", "主要目的與特色"],
+    rows: [
+      { id: "r2_1", cells: [{ txt:"邵族", maskKey:"q2_0" }, "播種祭", { cal:"solar", txt:"4 月" }, "祈求作物順利成長豐收；讓小朋友第一個播種"] },
+      { id: "r2_2", cells: ["阿美族", "豐年祭", { cal:"solar", txt:"7～9 月", maskKey:"q2_1" }, "以祭典禮俗與傳統歌舞感謝上天恩賜（未受邀不可隨意參與）"] },
+      { id: "r2_3", cells: ["太魯閣族", "感恩祭", { cal:"solar", txt:"10 月" }, { txt:"感謝祖先庇佑五穀豐收，準備豬肉、小米、玉米、地瓜祭拜祖靈", maskKey:"q2_2" }] },
+      { id: "r2_4", cells: [{ txt:"卑南族", maskKey:"q2_3" }, "大獵祭", { cal:"solar", txt:"12 月" }, "傳承狩獵技巧，歸來戴花環（愈多層代表地位愈崇高）"] },
+      { id: "r2_5", cells: ["賽夏族", "祖靈祭", "依傳統祭期", "準備竹籤串豬肉、裝酒竹杯、糯米糕，敬畏祖先感恩祈福（P.85）"] }
+    ],
+    questions: [
+      { maskKey:"q2_0", q:"【族群考點】國曆 4 月舉辦「播種祭」，並讓小朋友第一個播種的是哪一個原住民族？",
+        opts:["邵族", "卑南族", "賽夏族"], ans:0,
+        hint:"💡 翻看課本 P.80：春季 4 月舉行播種祭的是「邵族」喔！" },
+      { maskKey:"q2_1", q:"【時間考點】阿美族透過傳統歌舞感謝上天恩賜的「豐年祭」，大約在國曆幾月舉行？",
+        opts:["國曆 4 月", "國曆 7～9 月", "國曆 12 月"], ans:1,
+        hint:"💡 翻看課本 P.81：阿美族豐年祭是在盛夏至初秋的「國曆 7～9 月」舉行！" },
+      { maskKey:"q2_2", q:"【目的考點】太魯閣族在國曆 10 月舉辦「感恩祭」，主要目的與準備的供品是什麼？",
+        opts:["感謝祖先庇佑五穀豐收，準備豬肉、小米、玉米、地瓜", "祈求飛魚豐收，準備月餅與柚子", "迎接狩獵男子，準備壓歲錢與花燈"], ans:0,
+        hint:"💡 看看課本 P.81 太魯閣族感恩祭：準備豬肉、小米、玉米、地瓜感謝祖靈庇佑！" },
+      { maskKey:"q2_3", q:"【族群考點】國曆 12 月舉辦「大獵祭」，迎接狩獵歸來男子並戴上多層花環的是哪一族？",
+        opts:["太魯閣族", "阿美族", "卑南族"], ans:2,
+        hint:"💡 翻看課本 P.81：長老帶男子狩獵考驗、戴花環的是「卑南族」大獵祭喔！" }
+    ],
+    passMsg: "超厲害！原住民族 5 大祭典的族群、國曆月份與目的全部記熟了，雙主角即將合體！",
+    nextLabel: "🏆 前往第三幕：雙主角百萬小學堂 ▶"
+  },
+  3: {
+    badge: "第三幕結尾複習｜習作 P.28–31 ＋ P.85 尊重族群",
+    title: "🏆 第三幕總複習：習作延伸節慶與族群共同意義",
+    cols: ["族群／地點", "節慶／祭典", "時間", "主要目的與特色"],
+    rows: [
+      { id: "r3_1", cells: [{ txt:"卡那卡那富族（高雄那瑪夏）", maskKey:"q3_0" }, "米貢祭", { cal:"solar", txt:"每年 10 月左右" }, "小米收成後感謝小矮人賜予農耕技術及小米、凝聚向心力"] },
+      { id: "r3_2", cells: ["新北市平溪區", "元宵節", { cal:"lunar", txt:"1 月 15 日", maskKey:"q3_1" }, "放天燈祈福、吃元宵、賞花燈（習作 P.30–31）"] },
+      { id: "r3_3", cells: ["新竹縣新埔鎮", "中元節", { cal:"lunar", txt:"7 月 15 日" }, "中元祭（義民祭）（習作 P.31）"] },
+      { id: "r3_4", cells: [{ txt:"雅美族（達悟族）｜蘭嶼", maskKey:"q3_2" }, "飛魚季", { cal:"solar", txt:"2～9 月" }, "招魚祭、飛魚收藏祭、飛魚終食祭（習作 P.31）"] },
+      { id: "r3_5", cells: ["家鄉各族群", "傳統祭典與節慶", "配合季節農時", { txt:"感謝天地、敬神祭祖、家人團圓；互動理解與尊重（P.85）", maskKey:"q3_3" }] }
+    ],
+    questions: [
+      { maskKey:"q3_0", q:"【族群考點】每年十月左右小米收成後舉辦「米貢祭」，感謝小矮人賜予農耕技術與小米的是哪一族？",
+        opts:["卡那卡那富族（高雄市那瑪夏區）", "邵族", "賽夏族"], ans:0,
+        hint:"💡 翻看習作 P.28–29《米貢祭熱鬧登場》：居住在高雄市那瑪夏區的「卡那卡那富族」喔！" },
+      { maskKey:"q3_1", q:"【時間考點】新北市平溪區以「放天燈」聞名的元宵節，是在什麼時候舉行？",
+        opts:["國曆 4 月 5 日", "農曆 1 月 15 日", "農曆 7 月 15 日"], ans:1,
+        hint:"💡 翻看習作 P.30–31：元宵節是「農曆 1 月 15 日」喔！" },
+      { maskKey:"q3_2", q:"【族群考點】在臺東縣蘭嶼鄉、國曆 2～9 月舉辦「飛魚季（招魚／收藏／終食祭）」的是哪一族？",
+        opts:["雅美族（達悟族）", "阿美族", "太魯閣族"], ans:0,
+        hint:"💡 翻看習作 P.31 鄉鎮拼圖：蘭嶼鄉的飛魚季屬於「雅美族（達悟族）」！" },
+      { maskKey:"q3_3", q:"【核心目的】課本 P.85 指出，家鄉原住民族與漢人的傳統祭典或節慶，多含有哪些共同意義？",
+        opts:["感謝天地、敬神祭祖、家人團圓", "比賽誰的紅包比較大包", "只為了放假出去玩"], ans:0,
+        hint:"💡 翻看課本 P.85 第一段：共同意義是「感謝天地、敬神祭祖、家人團圓」喔！" }
+    ],
+    passMsg: "完美通關！三幕所有節慶的族群、時間與目的都複習完畢，現在來畫出你的放射狀心智圖吧！",
+    nextLabel: "🧠 開啟 12 格放射狀心智圖 ▶"
+  }
+};
+
+let rvState = { act: 1, qIdx: 0, revealed: new Set(), onDone: null };
+
+function formatReviewCell(cell, revealedSet, showAll = false) {
+  if (typeof cell === "string") return cell;
+  const badge = cell.cal ? `<span class="cal-badge ${cell.cal === "solar" ? "cal-solar" : "cal-lunar"}">${cell.cal === "solar" ? "🌞 國曆" : "🌙 農曆"}</span>` : "";
+  if (cell.maskKey && !showAll) {
+    if (revealedSet.has(cell.maskKey)) return `${badge}<span class="rv-revealed">✅ ${cell.txt}</span>`;
+    return `<span class="rv-masked">❓ 待下方閃卡揭曉</span>`;
+  }
+  return `${badge}${cell.txt}`;
+}
+
+function renderReviewTable(tableEl, data, revealedSet, showAll = false) {
+  let html = `<thead><tr>${data.cols.map(c => `<th>${c}</th>`).join("")}</tr></thead><tbody>`;
+  data.rows.forEach(r => {
+    html += `<tr>${r.cells.map(c => `<td>${formatReviewCell(c, revealedSet, showAll)}</td>`).join("")}</tr>`;
+  });
+  html += "</tbody>";
+  tableEl.innerHTML = html;
+}
+
+function renderReviewFlashcard() {
+  const data = ACT_REVIEW_DATA[rvState.act];
+  renderReviewTable(document.getElementById("rv-table"), data, rvState.revealed, false);
+  document.getElementById("rv-progress").textContent = `閃卡進度 ${rvState.qIdx} / ${data.questions.length}`;
+
+  const fc = document.getElementById("rv-flashcard");
+  const pb = document.getElementById("rv-pass-box");
+  if (rvState.qIdx >= data.questions.length) {
+    fc.style.display = "none";
+    pb.style.display = "block";
+    document.getElementById("rv-pass-msg").textContent = data.passMsg;
+    const btn = document.getElementById("rv-btn-continue");
+    btn.textContent = data.nextLabel;
+    btn.onclick = () => { closeModal("act-review-modal"); if (rvState.onDone) rvState.onDone(); };
+    return;
+  }
+
+  fc.style.display = "block";
+  pb.style.display = "none";
+  const qObj = data.questions[rvState.qIdx];
+  document.getElementById("rv-q-tag").textContent = `⚡ 快問快答第 ${rvState.qIdx + 1} / ${data.questions.length} 題（答對即翻開上方 ❓ 格子）`;
+  document.getElementById("rv-q-text").textContent = qObj.q;
+  const optsEl = document.getElementById("rv-opts");
+  const fbEl = document.getElementById("rv-fb");
+  optsEl.innerHTML = "";
+  fbEl.textContent = ""; fbEl.style.color = "#ffe5a3";
+
+  qObj.opts.forEach((txt, idx) => {
+    const b = document.createElement("button");
+    b.className = "rv-opt";
+    b.textContent = `${["A","B","C"][idx]}. ${txt}`;
+    b.onclick = () => {
+      if (idx === qObj.ans) {
+        b.classList.add("ok");
+        rvState.revealed.add(qObj.maskKey);
+        rvState.qIdx++;
+        renderReviewFlashcard();
+      } else {
+        b.classList.add("err");
+        fbEl.style.color = "#ffb4a8";
+        fbEl.textContent = qObj.hint;
+      }
+    };
+    optsEl.appendChild(b);
+  });
+}
+
+function openActReview(actNum, onDone) {
+  rvState = { act: actNum, qIdx: 0, revealed: new Set(), onDone };
+  const data = ACT_REVIEW_DATA[actNum];
+  document.getElementById("rv-badge").textContent = data.badge;
+  document.getElementById("rv-title").textContent = data.title;
+  renderReviewFlashcard();
+  openModal("act-review-modal");
+}
+
+function openAllReviewSummary() {
+  const body = document.getElementById("all-review-body");
+  body.innerHTML = "";
+  [1, 2, 3].forEach(num => {
+    const d = ACT_REVIEW_DATA[num];
+    const h = document.createElement("h3");
+    h.style.cssText = "font-size:15px; color:#7ee8fa; margin:10px 0 6px;";
+    h.textContent = d.title;
+    const tb = document.createElement("table");
+    tb.className = "rv-table";
+    renderReviewTable(tb, d, new Set(), true);
+    body.appendChild(h);
+    body.appendChild(tb);
+  });
+  openModal("all-review-modal");
+}
+
+function startAct1() {
+  state.act = 1; state.stepIdx = 0;
+  buildAct1Scene();
+  renderStoryStep();
+}
+function startAct2() {
+  state.act = 2; state.stepIdx = 0;
+  buildAct2Scene();
+  renderStoryStep();
+}
+function startAct3() {
+  state.act = 3; state.act3Phase = "intro";
+  buildAct3Scene();
+  renderStoryStep();
+}
+
+// =============================================================================
+// 7. 彈窗、12 格心智圖與雙主角煙火勳章
+// =============================================================================
+function openModal(id) { state.paused = true; document.getElementById(id).classList.add("open"); }
+function closeModal(id) {
+  document.getElementById(id).classList.remove("open");
+  state.paused = !!(document.querySelector(".modal-backdrop.open") || !document.getElementById("launch-screen").classList.contains("hidden"));
+}
+function openBoardZoom(id, title) {
+  const url = boardDataUrls.get(id);
+  if (!url) return;
+  document.getElementById("board-modal-title").textContent = "🖼️ " + title;
+  document.getElementById("hd-board-img").src = url;
+  openModal("board-modal");
+}
+
+// 中央放射狀 SVG 心智圖座標佈局（1440 x 920 清晰大字畫布）
+const MM_LAYOUT = {
+  center: { x: 720, y: 430 },
+  mains: [
+    { cls: "b1", color: "#1f8a75", x: 455, y: 245, label: "🪶 一、原住民族的祭典（P.80–81）" },
+    { cls: "b2", color: "#c93b2b", x: 985, y: 245, label: "🏮 二、漢人的節慶（P.82–84）" },
+    { cls: "b3", color: "#c98a1c", x: 720, y: 635, label: "🤝 三、尊重族群的不同祭典與節慶（P.85）" }
+  ],
+  leaves: {
+    n01: { b: 0, x: 175, y: 105 }, n02: { b: 0, x: 175, y: 245 },
+    n03: { b: 0, x: 175, y: 385 }, n04: { b: 0, x: 175, y: 525 },
+    n05: { b: 1, x: 1265, y: 105 }, n06: { b: 1, x: 1265, y: 245 },
+    n07: { b: 1, x: 1265, y: 385 }, n08: { b: 1, x: 1265, y: 525 },
+    n09: { b: 2, x: 205, y: 810 }, n10: { b: 2, x: 545, y: 810 },
+    n11: { b: 2, x: 895, y: 810 }, n12: { b: 2, x: 1235, y: 810 }
+  }
+};
+let mmZoom = 0.88, mmEditingNode = null;
+
+function applyMindMapZoom(z) {
+  mmZoom = Math.max(0.65, Math.min(1.45, z));
+  document.getElementById("mm-stage").style.transform = `scale(${mmZoom})`;
+}
+function fitMindMapZoom() {
+  const vp = document.getElementById("mm-viewport");
+  if (!vp) return;
+  const fit = Math.min((vp.clientWidth - 18) / 1440, (vp.clientHeight - 18) / 920, 1.0);
+  applyMindMapZoom(Math.max(0.76, fit));
+}
+
+function renderRadialMindMap() {
+  const svg = document.getElementById("mm-svg");
+  const layer = document.getElementById("mm-nodes-layer");
+  const c = MM_LAYOUT.center;
+  let paths = "";
+  layer.innerHTML = `<div class="mm-center-node">🏮 4-2 傳統的節慶</div>`;
+
+  // 繪製 3 條粗彩色主幹曲線
+  MM_LAYOUT.mains.forEach((m, bi) => {
+    const mx = (c.x + m.x) / 2, my = c.y;
+    paths += `<path d="M ${c.x} ${c.y} Q ${mx} ${my} ${m.x} ${m.y}" fill="none" stroke="${m.color}" stroke-width="7" stroke-linecap="round" opacity="0.88"/>`;
+    const mDiv = document.createElement("div");
+    mDiv.className = `mm-main-node ${m.cls}`;
+    mDiv.style.left = m.x + "px"; mDiv.style.top = m.y + "px";
+    mDiv.textContent = m.label;
+    layer.appendChild(mDiv);
+  });
+
+  // 繪製 12 條分支曲線與可點擊節點
+  MINDMAP_BRANCHES.forEach((br, bi) => {
+    const main = MM_LAYOUT.mains[bi];
+    br.nodes.forEach(nd => {
+      const pos = MM_LAYOUT.leaves[nd.id];
+      const val = state.mmAnswers[nd.id] || "";
+      const ok = checkNodeValid(nd, val);
+      const cx1 = bi === 2 ? main.x : (main.x + pos.x) / 2;
+      const cy1 = bi === 2 ? (main.y + pos.y) / 2 : main.y;
+      const cx2 = bi === 2 ? pos.x : (main.x + pos.x) / 2;
+      const cy2 = bi === 2 ? (main.y + pos.y) / 2 : pos.y;
+      paths += `<path d="M ${main.x} ${main.y} C ${cx1} ${cy1}, ${cx2} ${cy2}, ${pos.x} ${pos.y}" fill="none" stroke="${ok ? main.color : "#bcae96"}" stroke-width="${ok ? 4.2 : 2.5}" stroke-dasharray="${ok ? "" : "7 6"}" stroke-linecap="round"/>`;
+
+      const lf = document.createElement("div");
+      lf.className = `mm-leaf ${main.cls}` + (ok ? " ok" : "");
+      lf.id = "leaf_" + nd.id;
+      lf.style.left = pos.x + "px"; lf.style.top = pos.y + "px";
+      lf.innerHTML = `
+        <div class="mm-leaf-title"><span>${nd.label}</span><span>${ok ? "✅" : "✏️"}</span></div>
+        <div class="mm-leaf-preview">${val.trim() ? val.trim() : "點擊填寫課文重點…"}</div>`;
+      lf.onclick = () => openMindMapEditor(nd);
+      layer.appendChild(lf);
+    });
+  });
+  svg.innerHTML = paths;
+}
+
+function openMindMapEditor(nd) {
+  mmEditingNode = nd;
+  document.getElementById("mm-ed-title").textContent = "✏️ " + nd.label;
+  document.getElementById("mm-ed-hint").innerHTML = `<b>📖 課本逐字基準：</b>${nd.hint}`;
+  const ta = document.getElementById("mm-ed-textarea");
+  ta.value = state.mmAnswers[nd.id] || "";
+  const updateEdSt = () => {
+    const ok = checkNodeValid(nd, ta.value);
+    const st = document.getElementById("mm-ed-status");
+    st.textContent = ok ? "✅ 已包含課文關鍵詞，可寫入心智圖！" : "💡 請對照課本補齊重點關鍵詞";
+    st.style.color = ok ? "#1f8a75" : "#b85814";
+  };
+  ta.oninput = updateEdSt;
+  updateEdSt();
+  document.getElementById("mm-ed-save").onclick = () => {
+    state.mmAnswers[nd.id] = ta.value;
+    closeMindMapEditor();
+    renderRadialMindMap();
+    refreshMindMapProgress();
+    saveLocalProgress();
+  };
+  document.getElementById("mm-editor-overlay").classList.add("open");
+  ta.focus();
+}
+function closeMindMapEditor() {
+  document.getElementById("mm-editor-overlay").classList.remove("open");
+}
+
+function openMindMap() {
+  document.getElementById("mm-user-id").value = state.studentId || "";
+  renderRadialMindMap();
+  refreshMindMapProgress();
+  openModal("mindmap-modal");
+  setTimeout(fitMindMapZoom, 40);
+}
+function checkNodeValid(nd, text) {
+  const t = String(text || "").trim();
+  return t.length >= 6 && nd.keys.some(k => t.includes(k));
+}
+function refreshMindMapProgress() {
+  let okCount = 0;
+  MINDMAP_BRANCHES.forEach(br => br.nodes.forEach(nd => {
+    if (checkNodeValid(nd, state.mmAnswers[nd.id] || "")) okCount++;
+  }));
+  document.getElementById("mm-progress-text").textContent = `已完成 ${okCount} / 12 格`;
+  return okCount;
+}
+document.getElementById("btn-mm-zin").onclick = () => applyMindMapZoom(mmZoom + 0.14);
+document.getElementById("btn-mm-zout").onclick = () => applyMindMapZoom(mmZoom - 0.14);
+document.getElementById("btn-mm-zfit").onclick = () => fitMindMapZoom();
+document.getElementById("btn-mm-all-review").onclick = () => openAllReviewSummary();
+async function syncToGAS(actionType = "submit") {
+  const url = getGasUrl();
+  if (!url) return { ok: false, offline: true };
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        action: actionType, userId: state.studentId || "guest",
+        completedCount: refreshMindMapProgress(), wrongCount: state.quizWrongCount,
+        answers: state.mmAnswers, quizRole: state.quizRole
+      })
+    });
+    return { ok: (await res.json()).status === "ok" };
+  } catch (e) { return { ok: false }; }
+}
+
+let badgeAnimId = 0;
+function openFireworksBadge() {
+  document.getElementById("badge-subtitle").textContent = `${state.seatLabel}｜恭喜完成 4-2《傳統的節慶》全三幕劇本、百萬小學堂與 12 格心智圖！`;
+  openModal("badge-modal");
+  const ctx = document.getElementById("badge-canvas").getContext("2d");
+  const pts = [];
+  const spawn = () => {
+    const cx = 80+Math.random()*480, cy = 50+Math.random()*140, hue = Math.floor(Math.random()*360);
+    for (let i=0;i<24;i++) {
+      const a = i/24*Math.PI*2, sp = 1.2+Math.random()*2.5;
+      pts.push({ x:cx, y:cy, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp, life:1, col:`hsl(${hue},95%,65%)` });
+    }
+  };
+  spawn(); let tick = 0; cancelAnimationFrame(badgeAnimId);
+  function draw() {
+    if (!document.getElementById("badge-modal").classList.contains("open")) return;
+    if (++tick % 36 === 0) spawn();
+    ctx.fillStyle = "rgba(9,15,32,0.28)"; ctx.fillRect(0,0,640,340);
+    for (let i=pts.length-1;i>=0;i--) {
+      const p = pts[i]; p.x+=p.vx; p.y+=p.vy; p.vy+=0.03; p.life-=0.018;
+      if (p.life<=0) { pts.splice(i,1); continue; }
+      ctx.globalAlpha = p.life; ctx.fillStyle = p.col;
+      ctx.beginPath(); ctx.arc(p.x,p.y,3,0,Math.PI*2); ctx.fill();
+    }
+    ctx.globalAlpha = 1; ctx.strokeStyle = "#ffd479"; ctx.lineWidth = 4; ctx.strokeRect(18,18,604,304);
+    ctx.fillStyle = "rgba(255,212,121,0.14)"; ctx.beginPath(); ctx.arc(320,175,92,0,Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#fff6dc"; ctx.textAlign = "center"; ctx.font = "bold 44px 'Microsoft JhengHei', sans-serif";
+    ctx.fillText("🏮  🤝  🪶", 320, 168);
+    ctx.font = "bold 24px 'Microsoft JhengHei', sans-serif"; ctx.fillStyle = "#ffe08a";
+    ctx.fillText("族群共融・節慶達人勳章", 320, 218);
+    ctx.font = "bold 17px 'Microsoft JhengHei', sans-serif"; ctx.fillStyle = "#8ef7dc";
+    ctx.fillText(`小漢 × 小民 認證｜${state.seatLabel}`, 320, 294);
+    badgeAnimId = requestAnimationFrame(draw);
+  }
+  draw();
+}
+
+// =============================================================================
+// 8. 渲染迴圈（平滑運鏡 + 漸變天色 + 允許滑鼠微調視角觀景）
+// =============================================================================
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.floor(window.innerWidth * dpr);
+  canvas.height = Math.floor(window.innerHeight * dpr);
+  if (gl) gl.viewport(0, 0, canvas.width, canvas.height);
+}
+window.addEventListener("resize", resize);
+
+function lerpAngle(a, b, t) {
+  let d = b - a;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return a + d * t;
+}
+
+function render(now) {
+  requestAnimationFrame(render);
+  if (!gl || !state.started || state.paused) return;
+  const dt = Math.min(0.05, (now - (render._last || now)) / 1000);
+  render._last = now;
+  state.time += dt;
+
+  // 平滑運鏡與天色過渡（前導動畫播放中改由時間軸控制）
+  const k = Math.min(1, dt * 3.8);
+  if (state.introActive) {
+    updateIntroTimeline(dt);
+  } else if (!state.dragging) {
+    state.cam.x += (state.targetCam.x - state.cam.x) * k;
+    state.cam.y += (state.targetCam.y - state.cam.y) * k;
+    state.cam.z += (state.targetCam.z - state.cam.z) * k;
+    state.cam.yaw = lerpAngle(state.cam.yaw, state.targetCam.yaw, k);
+    state.cam.pitch += (state.targetCam.pitch - state.cam.pitch) * k;
+  }
+  for (let i=0;i<3;i++) {
+    state.sky[i] += (state.targetSky[i] - state.sky[i]) * k;
+    state.tint[i] += (state.targetTint[i] - state.tint[i]) * k;
+  }
+
+  gl.clearColor(state.sky[0], state.sky[1], state.sky[2], 1.0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.useProgram(prog);
+  gl.uniformMatrix4fv(loc.uProj, false, mat4Persp(Math.PI/3, canvas.width/Math.max(canvas.height,1), 0.1, 90));
+  gl.uniformMatrix4fv(loc.uView, false, mat4View(state.cam));
+  gl.uniform3fv(loc.uSunDir, [0.45, 0.80, 0.45]);
+  gl.uniform3fv(loc.uSkyTint, state.tint);
+  gl.uniform1f(loc.uTime, state.time);
+
+  for (let i=0;i<drawList.length;i++) {
+    const o = drawList[i];
+    let ox=o.x, oy=o.y, oz=o.z, orx=o.rx, ory=o.ry, orz=o.rz, osx=o.sx, osy=o.sy, osz=o.sz;
+    const dSpeed = state.fx.dragonSurge ? 4.8 : 2.1;
+    const dShift = state.fx.dragonSurge ? Math.sin(state.time * 1.4) * 1.35 + 1.0 : Math.sin(state.time * 0.7) * 0.25;
+    if (o.anim === "bob") oy += Math.sin(state.time*2.6 + ox) * 0.08;
+    else if (o.anim === "dragon") {
+      oy += Math.sin(state.time * dSpeed) * 0.05;
+      ox += dShift;
+    } else if (o.anim === "oar_l" || o.anim === "oar_r") {
+      ox += dShift;
+      oy += Math.sin(state.time * dSpeed) * 0.05;
+      orz += Math.sin(state.time * dSpeed * 1.6) * (state.fx.dragonSurge ? 0.65 : 0.35);
+    } else if (o.anim === "splash") {
+      ox += dShift;
+      const sp = Math.abs(Math.sin(state.time * dSpeed * 1.8 + o.x));
+      const mul = state.fx.dragonSurge ? (0.8 + sp * 1.3) : (0.35 + sp * 0.45);
+      oy += sp * (state.fx.dragonSurge ? 0.26 : 0.08);
+      osx *= mul; osy *= mul; osz *= mul;
+    } else if (o.anim === "drift") {
+      ox += Math.sin(state.time * (state.fx.waterLanternDrift ? 1.4 : 0.6) + oz) * (state.fx.waterLanternDrift ? 1.6 : 0.4);
+    } else if (o.anim === "steam") {
+      const cyc = (state.time * 0.75 + o.x * 2 + o.y) % 1.0;
+      oy += cyc * 1.1; osx *= (1.0 - cyc * 0.4); osy *= (1.0 - cyc * 0.4); osz *= (1.0 - cyc * 0.4);
+    } else if (o.anim === "hop") {
+      oy += Math.abs(Math.sin(state.time * 4.2 + o.x)) * 0.24;
+    } else if (o.anim === "nod") {
+      oy += Math.sin(state.time * 3.5 + o.x) * 0.05;
+    } else if (o.anim === "bow") {
+      orx += Math.sin(state.time * 3.2) * 0.18;
+      oy += Math.sin(state.time * 3.2) * 0.06;
+    } else if (o.anim === "sway") {
+      ox += Math.sin(state.time * 3.2 + o.z) * 0.12;
+      orz += Math.sin(state.time * 3.2 + o.z) * 0.22;
+    } else if (o.anim === "rise") {
+      const cyc = (state.time * 0.35 + o.z * 0.4) % 1.0;
+      oy += cyc * 3.4; ox += Math.sin(state.time * 1.8 + o.z) * 0.22;
+    } else if (o.anim === "bloom") {
+      const s = 1.15 + Math.sin(state.time * 3.0) * 0.18;
+      osx *= s; osy *= s; osz *= s;
+    } else if (o.anim === "petal") {
+      const cyc = (state.time * 0.48 + o.x * 0.7 + o.z * 0.5) % 1.0;
+      oy -= cyc * 2.3; ox += Math.sin(state.time * 2.5 + o.y) * 0.25; ory += state.time * 2.0;
+    } else if (o.anim === "shimmer" || o.anim === "twinkle") {
+      const s = 0.65 + Math.abs(Math.sin(state.time * 4.5 + o.x * 2.0)) * 0.75;
+      osx *= s; osy *= s; osz *= s;
+    } else if (o.anim === "pulse") {
+      const s = 1.0 + Math.sin(state.time * 2.6) * 0.12;
+      osx *= s; osz *= s;
+    } else if (o.anim === "sprout") {
+      const grow = 1.0 + Math.sin(state.time * 3.4 + o.x) * 0.14;
+      osy *= grow; orz += Math.sin(state.time * 2.8 + o.z) * 0.16;
+    } else if (o.anim === "amis_orbit") {
+      // 進場慢速微幅律動，答對升級為歡樂繞圓旋轉共舞！
+      const ang = state.fx.amisDance ? state.time * 0.85 : Math.sin(state.time * 1.2) * 0.08;
+      const rx0 = o.x - 0.0, rz0 = o.z - 0.2;
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      ox = rx0 * ca - rz0 * sa;
+      oz = 0.2 + rx0 * sa + rz0 * ca;
+      ory += ang;
+      oy += Math.abs(Math.sin(state.time * (state.fx.amisDance ? 5.2 : 2.0) + o.x)) * (state.fx.amisDance ? 0.18 : 0.04);
+    } else if (o.anim === "dual_ring") {
+      ory += state.time * 1.6;
+      oy += Math.sin(state.time * 2.4 + o.y) * 0.12;
+    }
+    gl.uniformMatrix4fv(loc.uModel, false, mat4TRS(ox,oy,oz,orx,ory,orz,osx,osy,osz));
+    gl.uniform3fv(loc.uColor, o.color);
+    gl.uniform1f(loc.uMatType, o.matType);
+    if (o.tex) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, o.tex); gl.uniform1i(loc.uTex, 0); }
+    gl.bindVertexArray(o.mesh.vao);
+    gl.drawElements(gl.TRIANGLES, o.mesh.count, gl.UNSIGNED_SHORT, 0);
+  }
+}
+
+// =============================================================================
+// 9. 事件繫結與跨堂查詢
+// =============================================================================
+function enterWorld(act = 1) {
+  const uid = document.getElementById("student-id-input").value.trim();
+  if (uid) { state.studentId = uid; state.seatLabel = resolveSeatLabel(uid); }
+  document.getElementById("launch-screen").classList.add("hidden");
+  document.getElementById("hud").style.display = "flex";
+  state.started = true; state.paused = false;
+  if (act === 1) startAct1(); else if (act === 2) startAct2(); else startAct3();
+}
+
+document.getElementById("btn-start").onclick = () => startIntroAnimation();
+function toggleGlobalMute() {
+  state.introMuted = !state.introMuted;
+  document.getElementById("intro-mute-btn").textContent = state.introMuted ? "🔇 配樂與旁白：關" : "🔊 配樂與旁白：開";
+  document.getElementById("btn-hud-mute").textContent = state.introMuted ? "🔇 靜音" : "🔊 音效";
+  if (state.introMuted) {
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+    if (introMasterGain && introAudioCtx) introMasterGain.gain.setTargetAtTime(0.0, introAudioCtx.currentTime, 0.05);
+  } else {
+    if (introMasterGain && introAudioCtx) introMasterGain.gain.setTargetAtTime(0.11, introAudioCtx.currentTime, 0.05);
+  }
+}
+document.getElementById("intro-mute-btn").onclick = toggleGlobalMute;
+document.getElementById("btn-hud-mute").onclick = toggleGlobalMute;
+document.getElementById("btn-act-1").onclick = () => startAct1();
+document.getElementById("btn-act-2").onclick = () => startAct2();
+document.getElementById("btn-act-3").onclick = () => startAct3();
+document.getElementById("btn-open-mm-hud").onclick = () => openMindMap();
+document.getElementById("btn-open-badge-hud").onclick = () => openFireworksBadge();
+document.getElementById("btn-go-act2").onclick = () => { closeModal("transition-modal"); startAct2(); };
+
+document.getElementById("btn-mm-save-draft").onclick = async () => {
+  const uid = document.getElementById("mm-user-id").value.trim();
+  if (uid) { state.studentId = uid; state.seatLabel = resolveSeatLabel(uid); }
+  saveLocalProgress(); await syncToGAS("draft");
+  document.getElementById("mm-status-msg").textContent = "💾 已暫存草稿（下堂課輸入同座號即可續寫）！";
+};
+document.getElementById("btn-mm-submit").onclick = async () => {
+  const uid = document.getElementById("mm-user-id").value.trim();
+  if (uid) { state.studentId = uid; state.seatLabel = resolveSeatLabel(uid); }
+  const okCount = refreshMindMapProgress();
+  if (okCount < 12) {
+    document.getElementById("mm-status-msg").textContent = `⚠️ 目前完成 ${okCount}/12 格，請把標示「補齊關鍵詞」的格子寫完再繳交喔！`;
+    return;
+  }
+  state.mmSubmitted = true; saveLocalProgress(); await syncToGAS("submit");
+  updateTopHUD(); closeModal("mindmap-modal"); openFireworksBadge();
+};
+
+document.getElementById("btn-check-resume").onclick = async () => {
+  const uid = document.getElementById("student-id-input").value.trim();
+  const statusEl = document.getElementById("resume-status");
+  const actBox = document.getElementById("resume-actions");
+  if (!uid) { statusEl.textContent = "請先輸入座號或帳號（例如 05 或 40305）。"; return; }
+  state.studentId = uid; state.seatLabel = resolveSeatLabel(uid);
+  let rec = loadLocalProgress(uid);
+  const gasUrl = getGasUrl();
+  if (gasUrl) {
+    statusEl.textContent = "⏳ 查詢雲端紀錄中…";
+    try {
+      const j = await (await fetch(gasUrl + "?action=list")).json();
+      const hit = (j.records || []).find(x => String(x.userId).trim() === uid || String(x.seatLabel) === state.seatLabel);
+      if (hit) rec = { mmAnswers: hit.answers || {}, mmSubmitted: Number(hit.completedCount||0) >= 12, quizPassed: true };
+    } catch (e) {}
+  }
+  if (rec) {
+    state.quizPassed = !!rec.quizPassed; state.mmAnswers = rec.mmAnswers || {}; state.mmSubmitted = !!rec.mmSubmitted;
+    actBox.style.display = "flex";
+    document.getElementById("btn-resume-badge").style.display = state.mmSubmitted ? "inline-block" : "none";
+    document.getElementById("btn-resume-mm").style.display = (state.quizPassed || Object.keys(state.mmAnswers).length>0) ? "inline-block" : "none";
+    document.getElementById("btn-resume-quiz").style.display = "inline-block";
+    statusEl.textContent = state.mmSubmitted ? `✅ 找到 ${state.seatLabel} 的完成紀錄！` : `✅ 找到 ${state.seatLabel} 的上次進度！`;
+  } else {
+    actBox.style.display = "none";
+    statusEl.textContent = `👋 歡迎 ${state.seatLabel}！目前尚無舊紀錄，請按下方開始第一幕劇本！`;
+  }
+};
+document.getElementById("btn-resume-badge").onclick = () => { enterWorld(3); openFireworksBadge(); };
+document.getElementById("btn-resume-mm").onclick = () => { enterWorld(3); openMindMap(); };
+document.getElementById("btn-resume-quiz").onclick = () => enterWorld(3);
+
+// 拖曳畫布微調視角觀景
+canvas.addEventListener("pointerdown", e => { if (!state.paused && !state.introActive) { state.dragging = true; state.lastX = e.clientX; state.lastY = e.clientY; } });
+window.addEventListener("pointermove", e => {
+  if (!state.dragging || state.paused) return;
+  state.cam.yaw -= (e.clientX - state.lastX) * 0.004;
+  state.cam.pitch = Math.max(-0.5, Math.min(0.45, state.cam.pitch - (e.clientY - state.lastY) * 0.0035));
+  state.targetCam.yaw = state.cam.yaw; state.targetCam.pitch = state.cam.pitch;
+  state.lastX = e.clientX; state.lastY = e.clientY;
+});
+window.addEventListener("pointerup", () => { state.dragging = false; });
+
+initGL();
+resize();
+requestAnimationFrame(render);
+</script>
+</body>
+</html>

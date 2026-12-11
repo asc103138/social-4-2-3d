@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>教師批改端 — 社會 4-2《傳統的節慶》放射狀心智圖</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0d1424; color: #f4eee1;
+    font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+    padding: 18px; line-height: 1.6;
+  }
+  .top-bar {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+    background: #16223a; border: 1px solid rgba(255,212,121,0.35); border-radius: 14px;
+    padding: 14px 18px; margin-bottom: 16px;
+  }
+  h1 { font-size: 20px; color: #ffe08a; }
+  .input-url {
+    min-width: 300px; flex: 1; padding: 8px 12px; border-radius: 999px;
+    border: 1px solid rgba(255,212,121,0.45); background: #0a101d; color: #fff; font-size: 13.5px;
+  }
+  .btn {
+    cursor: pointer; border: none; padding: 8px 16px; border-radius: 999px;
+    font-weight: 800; font-size: 13.5px; color: #1b1307;
+    background: linear-gradient(135deg, #ffe08a, #e88b35);
+  }
+  .btn.blue { background: linear-gradient(135deg, #8ef6ff, #38b2d6); color: #06212b; }
+  .btn.ghost { background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.25); }
+  .btn.ghost.active { background: #ffd479; color: #1f1408; border-color: #ffd479; }
+  .layout { display: grid; grid-template-columns: 290px 1fr; gap: 16px; }
+  @media (max-width: 820px) { .layout { grid-template-columns: 1fr; } }
+  .panel {
+    background: #141f35; border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 14px; padding: 14px;
+  }
+  .student-item {
+    cursor: pointer; padding: 10px 12px; border-radius: 10px; margin-bottom: 8px;
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+  }
+  .student-item.active { border-color: #ffd479; background: rgba(255,212,121,0.16); }
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 999px;
+    font-size: 11.5px; font-weight: 800; background: #2ea064; color: #fff; margin-left: 6px;
+  }
+  .view-toggle { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+
+  /* 教師端放射狀 SVG 心智圖全景視圖 */
+  #mm-radial-wrap {
+    display: none; width: 100%; height: 540px; overflow: auto;
+    border-radius: 14px; border: 2px solid #d6c39e;
+    background:
+      radial-gradient(rgba(160, 130, 85, 0.14) 1px, transparent 1px) 0 0 / 22px 22px,
+      linear-gradient(180deg, #fffcf3, #f8f0df);
+  }
+  #t-mm-stage { position: relative; width: 1440px; height: 920px; transform: scale(0.78); transform-origin: 0 0; }
+  #t-mm-svg { position: absolute; inset: 0; width: 1440px; height: 920px; }
+  .mm-center {
+    position: absolute; left: 720px; top: 430px; transform: translate(-50%,-50%);
+    width: 280px; padding: 16px 18px; border-radius: 999px; text-align: center;
+    background: linear-gradient(135deg, #fff2c6, #f7c768);
+    border: 4px solid #b86c16; color: #3d2105; font-weight: 900; font-size: 24px;
+  }
+  .mm-main {
+    position: absolute; transform: translate(-50%,-50%); padding: 9px 16px; border-radius: 999px;
+    font-size: 17px; font-weight: 900; color: #fff; white-space: nowrap;
+  }
+  .mm-leaf {
+    position: absolute; transform: translate(-50%,-50%); width: 295px; padding: 10px 13px;
+    border-radius: 13px; background: #fffdf7; border: 2.5px solid #c9b593; color: #2b241c; font-size: 15px; line-height: 1.45;
+  }
+  .mm-leaf h5 { font-size: 16px; color: #7a3b14; margin-bottom: 4px; }
+
+  .ans-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin: 12px 0; }
+  .ans-card {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 10px; padding: 10px; font-size: 13px;
+  }
+  .ans-card h4 { color: #ffe08a; font-size: 13px; margin-bottom: 4px; }
+  .grade-bar {
+    display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+    background: rgba(255,212,121,0.08); padding: 12px; border-radius: 12px; margin-top: 12px;
+  }
+  select, textarea {
+    background: #0a101d; color: #fff; border: 1px solid rgba(255,255,255,0.24);
+    border-radius: 8px; padding: 7px 10px; font-family: inherit; font-size: 13.5px;
+  }
+</style>
+</head>
+<body>
+<div class="top-bar">
+  <h1>📋 教師批改端｜社會 4-2《傳統的節慶》放射狀心智圖</h1>
+  <div style="display:flex; gap:8px; flex:1; max-width:620px; align-items:center;">
+    <input id="gas-url" class="input-url" placeholder="貼上 4-2 GAS Web App URL (https://script.google.com/macros/s/.../exec)">
+    <button id="btn-load" class="btn blue">🔄 讀取全班作答</button>
+  </div>
+</div>
+
+<div class="layout">
+  <div class="panel">
+    <h2 style="font-size:16px; color:#7ee8fa; margin-bottom:10px;">👥 學生名單（4年3班）</h2>
+    <div id="student-list">請先貼上 GAS URL 並點「讀取全班作答」。</div>
+  </div>
+  <div class="panel">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+      <h2 id="detail-title" style="font-size:17px; color:#ffe08a;">請從左側點選一位學生檢視心智圖</h2>
+      <div class="view-toggle">
+        <button id="btn-view-radial" class="btn ghost active" onclick="setViewMode('radial')">🧠 心智圖全景</button>
+        <button id="btn-view-list" class="btn ghost" onclick="setViewMode('list')">📋 條列卡片</button>
+      </div>
+    </div>
+    <div id="detail-meta" style="font-size:13px; color:#a9bede; margin-bottom:10px;"></div>
+
+    <div id="mm-radial-wrap">
+      <div id="t-mm-stage">
+        <svg id="t-mm-svg" viewBox="0 0 1440 920"></svg>
+        <div id="t-mm-nodes"></div>
+      </div>
+    </div>
+    <div id="ans-grid" class="ans-grid" style="display:none;"></div>
+
+    <div id="grade-box" class="grade-bar" style="display:none;">
+      <label>教師等第：</label>
+      <select id="sel-grade">
+        <option value="優">優</option>
+        <option value="甲">甲</option>
+        <option value="乙">乙</option>
+        <option value="待補齊">待補齊</option>
+      </select>
+      <textarea id="txt-comment" rows="2" style="flex:1; min-width:220px;" placeholder="輸入鼓勵評語，例：放射狀心智圖課文重點掌握很精準！"></textarea>
+      <button id="btn-save-grade" class="btn">💾 儲存批閱</button>
+      <span id="grade-msg" style="font-size:13px; color:#8ef7dc;"></span>
+    </div>
+  </div>
+</div>
+
+<script>
+const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbxAlT0eq_oQDQ2mMKR-doI_E-utLGRu7NAPQHGsCX-TLo4UyI12yhc4pVMAYv5396Lx/exec";
+const NODE_LABELS = {
+  n01: "1. 祭典緣由與目的（P.80）", n02: "2. 邵族・播種祭（P.80）",
+  n03: "3. 阿美族・豐年祭（P.81）", n04: "4. 太魯閣族＆卑南族（P.81）",
+  n05: "5. 農閒緣由＆除夕（P.82）", n06: "6. 春節＆元宵節（P.82）",
+  n07: "7. 清明節＆端午節（P.83）", n08: "8. 中元節＆中秋節（P.84）",
+  n09: "9. 共同意義（P.85）", n10: "10. 認識與參與價值（P.85）",
+  n11: "11. 賽夏族 vs 漢人祭祖（P.85）", n12: "12. 尊重族群態度（P.85）"
+};
+const MAINS = [
+  { color: "#1f8a75", x: 455, y: 245, label: "🪶 一、原住民族的祭典（P.80–81）" },
+  { color: "#c93b2b", x: 985, y: 245, label: "🏮 二、漢人的節慶（P.82–84）" },
+  { color: "#c98a1c", x: 720, y: 635, label: "🤝 三、尊重族群的不同祭典與節慶（P.85）" }
+];
+const LEAVES = {
+  n01:{b:0,x:175,y:105}, n02:{b:0,x:175,y:245}, n03:{b:0,x:175,y:385}, n04:{b:0,x:175,y:525},
+  n05:{b:1,x:1265,y:105}, n06:{b:1,x:1265,y:245}, n07:{b:1,x:1265,y:385}, n08:{b:1,x:1265,y:525},
+  n09:{b:2,x:205,y:810}, n10:{b:2,x:545,y:810}, n11:{b:2,x:895,y:810}, n12:{b:2,x:1235,y:810}
+};
+
+let records = [], currentRec = null, viewMode = "radial";
+const urlInput = document.getElementById("gas-url");
+urlInput.value = localStorage.getItem("social42_gas_url") || DEFAULT_GAS_URL;
+
+function setViewMode(m) {
+  viewMode = m;
+  document.getElementById("btn-view-radial").classList.toggle("active", m === "radial");
+  document.getElementById("btn-view-list").classList.toggle("active", m === "list");
+  if (!currentRec) return;
+  document.getElementById("mm-radial-wrap").style.display = m === "radial" ? "block" : "none";
+  document.getElementById("ans-grid").style.display = m === "list" ? "grid" : "none";
+}
+
+function renderTeacherRadial(ans) {
+  const svg = document.getElementById("t-mm-svg");
+  const nodes = document.getElementById("t-mm-nodes");
+  let paths = "";
+  nodes.innerHTML = `<div class="mm-center">🏮 4-2 傳統的節慶</div>`;
+  MAINS.forEach(m => {
+    paths += `<path d="M 720 430 Q ${(720+m.x)/2} 430 ${m.x} ${m.y}" fill="none" stroke="${m.color}" stroke-width="7" stroke-linecap="round"/>`;
+    const d = document.createElement("div");
+    d.className = "mm-main"; d.style.left = m.x+"px"; d.style.top = m.y+"px"; d.style.background = m.color;
+    d.textContent = m.label; nodes.appendChild(d);
+  });
+  Object.keys(LEAVES).forEach(k => {
+    const pos = LEAVES[k], m = MAINS[pos.b], txt = (ans && ans[k]) || "";
+    const cx1 = pos.b===2 ? m.x : (m.x+pos.x)/2, cy1 = pos.b===2 ? (m.y+pos.y)/2 : m.y;
+    const cx2 = pos.b===2 ? pos.x : (m.x+pos.x)/2, cy2 = pos.b===2 ? (m.y+pos.y)/2 : pos.y;
+    paths += `<path d="M ${m.x} ${m.y} C ${cx1} ${cy1}, ${cx2} ${cy2}, ${pos.x} ${pos.y}" fill="none" stroke="${txt ? m.color : "#c9bda8"}" stroke-width="${txt ? 4 : 2.5}" stroke-dasharray="${txt ? "" : "6 6"}"/>`;
+    const lf = document.createElement("div");
+    lf.className = "mm-leaf"; lf.style.left = pos.x+"px"; lf.style.top = pos.y+"px";
+    lf.style.borderColor = txt ? m.color : "#c9bda8";
+    lf.innerHTML = `<h5>${NODE_LABELS[k]}</h5><div>${txt || "<span style='color:#9c8d77'>（未填寫）</span>"}</div>`;
+    nodes.appendChild(lf);
+  });
+  svg.innerHTML = paths;
+}
+
+document.getElementById("btn-load").onclick = async () => {
+  const url = urlInput.value.trim();
+  if (!url) { alert("請先貼上 4-2 GAS Web App 網址！"); return; }
+  localStorage.setItem("social42_gas_url", url);
+  const listEl = document.getElementById("student-list");
+  listEl.textContent = "⏳ 讀取中…";
+  try {
+    const j = await (await fetch(url + "?action=list")).json();
+    records = j.records || [];
+    if (!records.length) { listEl.textContent = "目前尚無學生作答紀錄。"; return; }
+    listEl.innerHTML = "";
+    records.forEach((rec, idx) => {
+      const div = document.createElement("div");
+      div.className = "student-item";
+      div.innerHTML = `<b>${rec.seatLabel}</b> <span class="badge">${rec.completedCount}/12 格</span><br>
+        <span style="font-size:12px; color:#a9bede;">等第：${rec.grade || "未批閱"} ｜ ${rec.updatedAt}</span>`;
+      div.onclick = () => selectStudent(idx, div);
+      listEl.appendChild(div);
+    });
+  } catch (e) { listEl.textContent = "❌ 讀取失敗：" + e.message; }
+};
+
+function selectStudent(idx, el) {
+  currentRec = records[idx];
+  document.querySelectorAll(".student-item").forEach(x => x.classList.remove("active"));
+  el.classList.add("active");
+  document.getElementById("detail-title").textContent = `${currentRec.seatLabel} 的放射狀心智圖`;
+  document.getElementById("detail-meta").textContent =
+    `最後更新：${currentRec.updatedAt} ｜ 完成格數：${currentRec.completedCount}/12 ｜ 扮演主角：${currentRec.quizRole === "min" ? "小民" : "小漢"}`;
+  renderTeacherRadial(currentRec.answers || {});
+  const grid = document.getElementById("ans-grid");
+  grid.innerHTML = "";
+  Object.keys(NODE_LABELS).forEach(k => {
+    const c = document.createElement("div");
+    c.className = "ans-card";
+    c.innerHTML = `<h4>${NODE_LABELS[k]}</h4><div>${(currentRec.answers && currentRec.answers[k]) || "<span style='color:#8899b4'>（未填寫）</span>"}</div>`;
+    grid.appendChild(c);
+  });
+  setViewMode(viewMode);
+  document.getElementById("grade-box").style.display = "flex";
+  document.getElementById("sel-grade").value = currentRec.grade || "優";
+  document.getElementById("txt-comment").value = currentRec.comment || "";
+  document.getElementById("grade-msg").textContent = "";
+}
+
+document.getElementById("btn-save-grade").onclick = async () => {
+  if (!currentRec) return;
+  const url = urlInput.value.trim(), msg = document.getElementById("grade-msg");
+  msg.textContent = "⏳ 儲存中…";
+  try {
+    const j = await (await fetch(url, {
+      method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "grade", userId: currentRec.userId, grade: document.getElementById("sel-grade").value, comment: document.getElementById("txt-comment").value.trim() })
+    })).json();
+    msg.textContent = j.status === "ok" ? "✅ 已儲存至 Google 試算表！" : "❌ " + j.message;
+  } catch (e) { msg.textContent = "❌ 錯誤：" + e.message; }
+};
+</script>
+</body>
+</html>

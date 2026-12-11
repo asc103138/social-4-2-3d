@@ -1,0 +1,8 @@
+# 排除出版社原檔與系統暫存檔（嚴禁提交課習 PDF／壓縮檔／學生個資）
+*.pdf
+*.zip
+*.rar
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
