@@ -1013,6 +1013,7 @@ const state = {
   },
   sky: [0.18, 0.14, 0.24],
   targetSky: [0.18, 0.14, 0.24],
+  skyTheme: "sky_fest_night",
   tint: [1.0, 0.88, 0.74],
   targetTint: [1.0, 0.88, 0.74],
   cam: { x: -2.2, y: 1.75, z: -0.6, yaw: 0, pitch: -0.06 },
@@ -1085,6 +1086,14 @@ void main() {
   vec3 col = uColor;
   float emissive = 0.0;
 
+  if (uMatType > 27.5 && uMatType < 28.5) {
+    // 28: 360° 天空穹頂（不受方向光與霧化遮蔽，保留飽滿手繪天幕＋夜空微閃星光）
+    vec3 skyCol = texture(uTex, vUv).rgb;
+    float lum = dot(skyCol, vec3(0.299, 0.587, 0.114));
+    float tw = 1.0 + 0.14 * sin(uTime * 3.8 + vUv.x * 95.0 + vUv.y * 65.0) * smoothstep(0.72, 0.96, lum) * step(vUv.y, 0.48);
+    fragColor = vec4(skyCol * tw, 1.0);
+    return;
+  }
   if (uMatType > 25.5 && uMatType < 26.5) {
     col = texture(uTex, vUv).rgb; emissive = 0.16;
   } else if (uMatType > 26.5 && uMatType < 27.5) {
@@ -1242,6 +1251,128 @@ function updateDynamicTexture(key, drawFn, w=768, h=480) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return tex;
+}
+
+// =============================================================================
+// 4.4 360° 手繪繪本風天空穹頂紋理工廠（5 套節慶專屬天幕 ＋ 第三幕慶典探照光束夜空）
+// =============================================================================
+function getSkyTex(theme) {
+  const key = "sky_" + theme;
+  if (texCache.has(key)) return texCache.get(key);
+  const c = document.createElement("canvas");
+  c.width = 1024; c.height = 512;
+  const ctx = c.getContext("2d");
+  const w = c.width, h = c.height;
+
+  const drawCloud = (cx, cy, sc, topCol, botCol) => {
+    const puffs = [[-42,8,28],[-16,-10,34],[18,-8,32],[46,8,26],[0,10,30]];
+    [0, w, -w].forEach(off => {
+      if (cx + off < -140 || cx + off > w + 140) return;
+      puffs.forEach(([px, py, r]) => {
+        const g = ctx.createRadialGradient(cx+off+px*sc, cy+py*sc-r*sc*0.25, r*sc*0.15, cx+off+px*sc, cy+py*sc, r*sc);
+        g.addColorStop(0, topCol); g.addColorStop(1, botCol);
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(cx+off+px*sc, cy+py*sc, r*sc, 0, Math.PI*2); ctx.fill();
+      });
+    });
+  };
+  const drawStars = (count, seed = 1) => {
+    for (let i = 0; i < count; i++) {
+      const sx = ((i * 197 + seed * 53) % w);
+      const sy = 14 + ((i * 131 + seed * 29) % Math.floor(h * 0.44));
+      const r = (i % 7 === 0) ? 2.4 : ((i % 3 === 0) ? 1.6 : 1.0);
+      ctx.fillStyle = (i % 5 === 0) ? "#ffe8a3" : "#ffffff";
+      ctx.globalAlpha = 0.65 + (i % 4) * 0.09;
+      ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  };
+
+  const grd = ctx.createLinearGradient(0, 0, 0, h * 0.62);
+  if (theme === "sky_sunny") {
+    grd.addColorStop(0.0, "#1c63b8");
+    grd.addColorStop(0.45, "#4fa2e8");
+    grd.addColorStop(0.82, "#a8dcff");
+    grd.addColorStop(1.0, "#fff2d1");
+    ctx.fillStyle = grd; ctx.fillRect(0, 0, w, h);
+    // 柔和暖陽暈
+    const sg = ctx.createRadialGradient(w*0.28, h*0.26, 12, w*0.28, h*0.26, 150);
+    sg.addColorStop(0, "rgba(255,250,210,0.95)"); sg.addColorStop(0.35, "rgba(255,232,160,0.42)"); sg.addColorStop(1, "rgba(255,232,160,0)");
+    ctx.fillStyle = sg; ctx.fillRect(0, 0, w, h);
+    // 蓬鬆手繪白雲
+    [[110,165,1.25],[280,120,0.95],[460,175,1.35],[640,130,1.05],[810,168,1.28],[950,138,0.92],[370,210,0.85],[730,212,0.90]].forEach(([x,y,s]) =>
+      drawCloud(x, y, s, "rgba(255,255,255,0.94)", "rgba(218,236,255,0.0)"));
+  } else if (theme === "sky_mist") {
+    grd.addColorStop(0.0, "#546e82");
+    grd.addColorStop(0.5, "#87a3b5");
+    grd.addColorStop(0.85, "#c5d6df");
+    grd.addColorStop(1.0, "#e2eceb");
+    ctx.fillStyle = grd; ctx.fillRect(0, 0, w, h);
+    [[140,155,1.5],[380,130,1.4],[620,168,1.6],[860,142,1.45],[250,215,1.2],[740,218,1.25]].forEach(([x,y,s]) =>
+      drawCloud(x, y, s, "rgba(244,248,250,0.72)", "rgba(195,212,222,0.0)"));
+  } else if (theme === "sky_dusk") {
+    grd.addColorStop(0.0, "#231d4a");
+    grd.addColorStop(0.38, "#6a3466");
+    grd.addColorStop(0.70, "#d4624c");
+    grd.addColorStop(0.92, "#f7a854");
+    grd.addColorStop(1.0, "#ffe09e");
+    ctx.fillStyle = grd; ctx.fillRect(0, 0, w, h);
+    drawStars(75, 2);
+    [[160,190,1.35],[420,165,1.2],[680,195,1.4],[910,172,1.15],[540,222,1.1]].forEach(([x,y,s]) =>
+      drawCloud(x, y, s, "rgba(255,204,142,0.76)", "rgba(176,78,94,0.0)"));
+  } else if (theme === "sky_moon") {
+    grd.addColorStop(0.0, "#080f24");
+    grd.addColorStop(0.5, "#122146");
+    grd.addColorStop(0.85, "#233c6b");
+    grd.addColorStop(1.0, "#3b5680");
+    ctx.fillStyle = grd; ctx.fillRect(0, 0, w, h);
+    // 斜帶柔和星河
+    ctx.save(); ctx.translate(w*0.5, h*0.24); ctx.rotate(-0.26);
+    const mw = ctx.createLinearGradient(0, -55, 0, 55);
+    mw.addColorStop(0, "rgba(150,195,255,0)"); mw.addColorStop(0.5, "rgba(175,212,255,0.22)"); mw.addColorStop(1, "rgba(150,195,255,0)");
+    ctx.fillStyle = mw; ctx.fillRect(-w*0.6, -55, w*1.2, 110); ctx.restore();
+    drawStars(220, 3);
+    [[200,205,1.3],[560,188,1.4],[870,208,1.2]].forEach(([x,y,s]) =>
+      drawCloud(x, y, s, "rgba(148,178,220,0.34)", "rgba(35,60,107,0.0)"));
+  } else if (theme === "sky_stage") {
+    grd.addColorStop(0.0, "#0a0d24");
+    grd.addColorStop(0.5, "#191c47");
+    grd.addColorStop(0.85, "#342663");
+    grd.addColorStop(1.0, "#4f3378");
+    ctx.fillStyle = grd; ctx.fillRect(0, 0, w, h);
+    drawStars(160, 4);
+    // 第三幕慶典夜空柔和舞台探照光束
+    [160, 420, 680, 910].forEach((bx, idx) => {
+      const bg = ctx.createLinearGradient(bx, h*0.56, bx + (idx%2===0?90:-90), 20);
+      bg.addColorStop(0, idx%2===0 ? "rgba(255,214,102,0.34)" : "rgba(126,232,250,0.30)");
+      bg.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.moveTo(bx - 16, h*0.56); ctx.lineTo(bx + 16, h*0.56);
+      ctx.lineTo(bx + (idx%2===0?140:-40), 10); ctx.lineTo(bx + (idx%2===0?40:-140), 10);
+      ctx.closePath(); ctx.fill();
+    });
+  } else {
+    // sky_fest_night（除夕／元宵喜氣繁星夜）
+    grd.addColorStop(0.0, "#0e1129");
+    grd.addColorStop(0.45, "#231d42");
+    grd.addColorStop(0.82, "#4a2942");
+    grd.addColorStop(1.0, "#7d3d3c");
+    ctx.fillStyle = grd; ctx.fillRect(0, 0, w, h);
+    drawStars(170, 5);
+    [[180,198,1.3],[520,180,1.35],[820,202,1.25]].forEach(([x,y,s]) =>
+      drawCloud(x, y, s, "rgba(186,112,118,0.32)", "rgba(74,41,66,0.0)"));
+  }
+
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  texCache.set(key, tex);
   return tex;
 }
 
@@ -2091,6 +2222,12 @@ function renderStoryStep() {
 
     state.targetSky = sc.sky;
     state.targetTint = sc.tint;
+    const skyMap = {
+      a1_chuxi: "sky_fest_night", a1_chunjie: "sky_sunny", a1_yuanxiao: "sky_fest_night",
+      a1_qingming: "sky_mist", a1_duanwu: "sky_sunny", a1_zhongyuan: "sky_dusk", a1_zhongqiu: "sky_moon",
+      a2_thao: "sky_sunny", a2_amis: "sky_sunny", a2_truku: "sky_dusk", a2_puyuma: "sky_sunny", a2_saisiyat: "sky_dusk"
+    };
+    state.skyTheme = skyMap[sc.id] || "sky_sunny";
     setCameraTarget(sc.cam);
     dock.classList.toggle("flashback", isAct2);
     vig.classList.toggle("on", isAct2);
@@ -2175,6 +2312,7 @@ function renderStoryStep() {
   cmpEl.style.display = "none";
   state.targetSky = [0.09, 0.13, 0.28];
   state.targetTint = [0.96, 0.94, 1.0];
+  state.skyTheme = "sky_stage";
 
   if (state.act3Phase === "intro") {
     setCameraTarget({ x: 0, y: 1.85, z: 3.2, yaw: 0, pitch: -0.02 });
@@ -2397,6 +2535,7 @@ function enterIntroSegment(idx) {
   document.getElementById("intro-subtitle").textContent = seg.text;
   state.targetSky = seg.sky;
   state.targetTint = seg.tint;
+  state.skyTheme = idx === 2 ? "sky_sunny" : (idx === 1 ? "sky_dusk" : "sky_fest_night");
   if (seg.scene === 2) { state.act = 2; buildAct2Scene(); }
   else { state.act = 1; buildAct1Scene(); }
   if (idx === INTRO_SEGMENTS.length - 1) {
@@ -2990,11 +3129,23 @@ function render(now) {
   gl.clearColor(state.sky[0], state.sky[1], state.sky[2], 1.0);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.useProgram(prog);
-  gl.uniformMatrix4fv(loc.uProj, false, mat4Persp(Math.PI/3, canvas.width/Math.max(canvas.height,1), 0.1, 90));
+  gl.uniformMatrix4fv(loc.uProj, false, mat4Persp(Math.PI/3, canvas.width/Math.max(canvas.height,1), 0.1, 150));
   gl.uniformMatrix4fv(loc.uView, false, mat4View(state.cam));
   gl.uniform3fv(loc.uSunDir, [0.45, 0.80, 0.45]);
   gl.uniform3fv(loc.uSkyTint, state.tint);
   gl.uniform1f(loc.uTime, state.time);
+
+  // 先繪製 360° 手繪天空穹頂（極慢速旋轉流動雲層＋星光微閃，跟隨鏡頭中心且不寫入深度）
+  gl.depthMask(false);
+  gl.uniformMatrix4fv(loc.uModel, false, mat4TRS(state.cam.x, state.cam.y - 6.0, state.cam.z, 0, state.time * 0.018, 0, -110, 110, 110));
+  gl.uniform3fv(loc.uColor, [1, 1, 1]);
+  gl.uniform1f(loc.uMatType, 28.0);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, getSkyTex(state.skyTheme));
+  gl.uniform1i(loc.uTex, 0);
+  gl.bindVertexArray(meshes.sphere.vao);
+  gl.drawElements(gl.TRIANGLES, meshes.sphere.count, gl.UNSIGNED_SHORT, 0);
+  gl.depthMask(true);
 
   for (let i=0;i<drawList.length;i++) {
     const o = drawList[i];
