@@ -979,6 +979,8 @@ const state = {
   started: false,
   paused: true,
   introActive: false,
+  cutsceneId: "opening",
+  cutsceneOnDone: null,
   introTime: 0,
   introSeg: -1,
   introSegElapsed: 0,
@@ -2290,9 +2292,9 @@ function renderStoryStep() {
               updateTopHUD();
               renderStoryStep();
             } else if (state.act === 1) {
-              openActReview(1, () => openModal("transition-modal"));
+              openActReview(1, () => playCutscene("to_act2", () => startAct2()));
             } else {
-              openActReview(2, () => startAct3());
+              openActReview(2, () => playCutscene("to_act3", () => startAct3()));
             }
           };
         } else {
@@ -2374,7 +2376,7 @@ function renderStoryStep() {
           fbEl.className = "ok";
           fbEl.innerHTML = `<div style="font-size:12px; color:#ffd479; font-weight:800; margin-bottom:4px;">🎤 節目現場播報</div>🎉 舞台彩燈大亮！${buddy}高興地跳起來擊掌：「太厲害了，${hero}穩穩拿下第 ${state.quizIndex+1} 關！」`;
           btnNext.style.display = "inline-block";
-          btnNext.textContent = state.quizIndex === MILLION_QUESTIONS.length - 1 ? "🏆 6 題全破！領取心智圖獎勵 ▶" : "➡️ 挑戰下一題 ▶";
+          btnNext.textContent = state.quizIndex === MILLION_QUESTIONS.length - 1 ? "🏆 6 題全破！觀看榮耀慶典結尾 ▶" : "➡️ 挑戰下一題 ▶";
           btnNext.onclick = () => {
             if (state.quizIndex < MILLION_QUESTIONS.length - 1) {
               state.quizIndex++;
@@ -2385,7 +2387,7 @@ function renderStoryStep() {
               state.act3Phase = "win";
               updateAct3TV();
               saveLocalProgress();
-              renderStoryStep();
+              playCutscene("act3_end", () => openActReview(3, () => openMindMap()));
             }
           };
         } else {
@@ -2411,37 +2413,136 @@ function renderStoryStep() {
 }
 
 // =============================================================================
-// 6.5 3D 實景空拍前導動畫（旁白唸完才換段 + Web Audio 雙文化配樂 + 一鏡到底降落）
+// 6.5 通用 3D 電影過場引擎（4 支電影動畫：開頭序曲 / 化身小民 / 小學堂開幕 / 奪冠結尾）
 // =============================================================================
-const INTRO_SEGMENTS = [
-  {
-    minDur: 4.5, maxDur: 11.0, scene: 1,
-    kicker: "康軒四上社會 4-2《傳統的節慶》序曲",
-    text: "同一片家鄉的土地，乘載著不同族群的節慶記憶。",
-    sky: [0.16, 0.22, 0.36], tint: [1.0, 0.94, 0.86]
+const CUTSCENES = {
+  opening: {
+    music: "folk",
+    segments: [
+      {
+        minDur: 4.5, maxDur: 11.0, scene: 1, skyTheme: "sky_fest_night",
+        kicker: "康軒四上社會 4-2《傳統的節慶》序曲",
+        text: "同一片家鄉的土地，乘載著不同族群的節慶記憶。",
+        sky: [0.16, 0.22, 0.36], tint: [1.0, 0.94, 0.86],
+        camFn: (se) => { const a = -0.35 + se*0.14; return { x:Math.sin(a)*14.5, y:Math.max(6.2,8.4-se*0.28), z:Math.cos(a)*14.5, yaw:a, pitch:-0.42 }; }
+      },
+      {
+        minDur: 5.5, maxDur: 13.0, scene: 1, skyTheme: "sky_dusk",
+        kicker: "第一篇・漢人的農閒節慶（P.82–84）",
+        text: "漢人配合季節農事，在農閒時間圍爐、賞花燈、划龍舟、放水燈、賞月團圓。",
+        sky: [0.12, 0.18, 0.32], tint: [1.0, 0.92, 0.82],
+        camFn: (se) => { const a = 0.30 + se*0.30; return { x:Math.sin(a)*11.5, y:4.6+Math.sin(se*0.6)*0.9, z:Math.cos(a)*11.5, yaw:a, pitch:-0.28 }; }
+      },
+      {
+        minDur: 6.0, maxDur: 13.5, scene: 2, skyTheme: "sky_sunny",
+        kicker: "第二篇・原住民族的祭典（P.80–81、85）",
+        text: "原住民族順應自然與季節，透過播種、豐年、感恩、大獵與祖靈祭典，感謝天地與祖先。",
+        sky: [0.36, 0.62, 0.86], tint: [1.0, 0.98, 0.94],
+        camFn: (se) => { const a = -0.8 + se*0.34; return { x:Math.sin(a)*13.0, y:Math.max(4.4,6.4-se*0.24), z:Math.cos(a)*13.0, yaw:a, pitch:-0.34 }; }
+      },
+      {
+        minDur: 4.5, maxDur: 11.5, scene: 1, skyTheme: "sky_fest_night", retreat: true,
+        kicker: "故事即將開始・小漢 × 小民",
+        text: "現在，你將化身小漢與小民，走進劇本體驗家鄉的傳統節慶！",
+        sky: [0.18, 0.14, 0.24], tint: [1.0, 0.88, 0.74],
+        camFn: (se, p) => {
+          const e = 1 - Math.pow(1 - p, 3), s = { x:-2.2, y:10.2, z:10.8, yaw:0, pitch:-0.56 }, d = ACT1_SCENES[0].cam;
+          return { x:s.x+(d.x-s.x)*e, y:s.y+(d.y-s.y)*e, z:s.z+(d.z-s.z)*e, yaw:s.yaw+(d.yaw-s.yaw)*e, pitch:s.pitch+(d.pitch-s.pitch)*e };
+        }
+      }
+    ]
   },
-  {
-    minDur: 5.5, maxDur: 13.0, scene: 1,
-    kicker: "第一篇・漢人的農閒節慶（P.82–84）",
-    text: "漢人配合季節農事，在農閒時間圍爐、賞花燈、划龍舟、放水燈、賞月團圓。",
-    sky: [0.12, 0.18, 0.32], tint: [1.0, 0.92, 0.82]
+  to_act2: {
+    music: "folk",
+    segments: [
+      {
+        minDur: 4.8, maxDur: 12.0, scene: 1, skyTheme: "sky_moon",
+        kicker: "⏳ 第一幕終章・中秋滿月下的心願",
+        text: "走完漢人農閒節慶的一整年，小漢望著中秋滿月好奇許願：家鄉裡其他族群是怎麼過節的呢？",
+        sky: [0.07, 0.10, 0.22], tint: [0.92, 0.94, 1.0],
+        camFn: (se, p) => ({ x:-4.2-p*1.4, y:1.9+p*3.2, z:-0.8-p*1.2, yaw:1.25+p*0.4, pitch:0.08+p*0.24 })
+      },
+      {
+        minDur: 4.8, maxDur: 12.0, scene: 2, skyTheme: "sky_dusk",
+        kicker: "✨ 時光星河・飛越群山化身小民",
+        text: "金色月光化作時光星河，帶著這份好奇跨越歲月與群山，讓你轉生成為部落孩子小民！",
+        sky: [0.28, 0.34, 0.56], tint: [1.0, 0.93, 0.86],
+        camFn: (se) => { const a = -1.2 + se*0.32; return { x:Math.sin(a)*14.5, y:9.2-Math.min(3.5,se*0.5), z:Math.cos(a)*14.5, yaw:a, pitch:-0.38 }; }
+      },
+      {
+        minDur: 4.8, maxDur: 12.0, scene: 2, skyTheme: "sky_sunny", retreat: true,
+        kicker: "🪶 第二幕啟程・帶著小漢記憶的部落之旅",
+        text: "因為心願太強烈，你腦中依然留著上輩子小漢的記憶！快跟著部落長老開始第二幕吧！",
+        sky: [0.40, 0.68, 0.88], tint: [1.0, 0.99, 0.94],
+        camFn: (se, p) => {
+          const e = 1 - Math.pow(1 - p, 3), s = { x:-1.0, y:8.8, z:9.5, yaw:0.55, pitch:-0.45 }, d = ACT2_SCENES[0].cam;
+          return { x:s.x+(d.x-s.x)*e, y:s.y+(d.y-s.y)*e, z:s.z+(d.z-s.z)*e, yaw:s.yaw+(d.yaw-s.yaw)*e, pitch:s.pitch+(d.pitch-s.pitch)*e };
+        }
+      }
+    ]
   },
-  {
-    minDur: 6.0, maxDur: 13.5, scene: 2,
-    kicker: "第二篇・原住民族的祭典（P.80–81、85）",
-    text: "原住民族順應自然與季節，透過播種、豐年、感恩、大獵與祖靈祭典，感謝天地與祖先。",
-    sky: [0.36, 0.62, 0.86], tint: [1.0, 0.98, 0.94]
+  to_act3: {
+    music: "fanfare",
+    segments: [
+      {
+        minDur: 4.5, maxDur: 11.5, scene: 2, skyTheme: "sky_dusk",
+        kicker: "🌟 雙重記憶融合・跨越族群的理解",
+        text: "上輩子小漢的記憶與這輩子小民的部落體驗，終於在這一刻合而為一！",
+        sky: [0.24, 0.30, 0.46], tint: [1.0, 0.92, 0.84],
+        camFn: (se) => { const a = 2.2 + se*0.28; return { x:-6.4+Math.sin(a)*4.2, y:2.4+se*0.35, z:7.6+Math.cos(a)*4.2, yaw:a, pitch:-0.16 }; }
+      },
+      {
+        minDur: 5.0, maxDur: 12.5, scene: 3, skyTheme: "sky_stage",
+        kicker: "🏆 第三幕開幕・族群共融百萬小學堂",
+        text: "歡迎來到族群共融百萬小學堂！舞台兩側的彩繪展板，藏著習作裡的節慶線索喔！",
+        sky: [0.09, 0.13, 0.28], tint: [0.96, 0.94, 1.0],
+        camFn: (se) => { const a = -0.65 + se*0.26; return { x:Math.sin(a)*10.5, y:5.6-Math.min(2.0,se*0.3), z:Math.cos(a)*8.5+1.5, yaw:a, pitch:-0.26 }; }
+      },
+      {
+        minDur: 4.5, maxDur: 11.5, scene: 3, skyTheme: "sky_stage", retreat: true,
+        kicker: "🎤 雙主角同台・準備登台搶答",
+        text: "現在，請選擇你要扮演小漢還是小民，一起站上舞台挑戰 6 題習作大關吧！",
+        sky: [0.09, 0.13, 0.28], tint: [0.96, 0.94, 1.0],
+        camFn: (se, p) => {
+          const e = 1 - Math.pow(1 - p, 3), s = { x:0, y:6.4, z:9.2, yaw:0, pitch:-0.32 }, d = { x:0, y:1.85, z:3.2, yaw:0, pitch:-0.02 };
+          return { x:s.x+(d.x-s.x)*e, y:s.y+(d.y-s.y)*e, z:s.z+(d.z-s.z)*e, yaw:0, pitch:s.pitch+(d.pitch-s.pitch)*e };
+        }
+      }
+    ]
   },
-  {
-    minDur: 4.5, maxDur: 11.5, scene: 1,
-    kicker: "故事即將開始・小漢 × 小民",
-    text: "現在，你將化身小漢與小民，走進劇本體驗家鄉的傳統節慶！",
-    sky: [0.18, 0.14, 0.24], tint: [1.0, 0.88, 0.74]
+  act3_end: {
+    music: "victory",
+    segments: [
+      {
+        minDur: 4.8, maxDur: 12.0, scene: 3, skyTheme: "sky_stage",
+        kicker: "🎉 百萬小學堂・全數過關榮耀時刻",
+        text: "太棒了！小漢與小民攜手闖過全部 6 道習作考驗，成功奪下百萬小學堂金色大獎盃！",
+        sky: [0.09, 0.13, 0.28], tint: [1.0, 0.96, 0.90],
+        camFn: (se) => { const a = se*0.42; return { x:Math.sin(a)*5.5, y:2.4+Math.sin(se)*0.3, z:-4.2+Math.cos(a)*5.5, yaw:a, pitch:-0.08 }; }
+      },
+      {
+        minDur: 5.5, maxDur: 13.5, scene: 3, skyTheme: "sky_stage",
+        kicker: "🤝 課本 P.85 核心・尊重族群的不同祭典與節慶",
+        text: "原住民族與漢人的傳統祭典與節慶，都蘊含感謝天地、敬神祭祖與家人團圓的心意，值得互相了解與尊重！",
+        sky: [0.09, 0.13, 0.28], tint: [0.98, 0.96, 1.0],
+        camFn: (se) => { const a = -0.45 + se*0.18; return { x:Math.sin(a)*10.0, y:4.8, z:Math.cos(a)*8.2, yaw:a, pitch:-0.24 }; }
+      },
+      {
+        minDur: 4.2, maxDur: 11.0, scene: 3, skyTheme: "sky_stage", retreat: true,
+        kicker: "🧠 最終任務・畫出你的放射狀心智圖",
+        text: "接下來完成最後的重點複習，就能畫出專屬於你的 12 格放射狀心智圖囉！",
+        sky: [0.09, 0.13, 0.28], tint: [0.96, 0.94, 1.0],
+        camFn: (se, p) => {
+          const e = 1 - Math.pow(1 - p, 3);
+          return { x:0, y:4.4-e*2.4, z:7.2-e*3.8, yaw:0, pitch:-0.20+e*0.22 };
+        }
+      }
+    ]
   }
-];
+};
 
 let introAudioCtx = null, introMasterGain = null, introMusicTimer = null;
-let currentIntroUtterance = null; // 防止瀏覽器 GC 導致 onend 不觸發
+let currentIntroUtterance = null;
 
 function stopIntroAudio() {
   if (introMusicTimer) { clearInterval(introMusicTimer); introMusicTimer = null; }
@@ -2464,54 +2565,67 @@ function speakIntroLine(text, segIdx) {
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     currentIntroUtterance = u;
-    u.lang = "zh-TW";
-    u.rate = 1.05;
-    u.pitch = 1.02;
+    u.lang = "zh-TW"; u.rate = 1.05; u.pitch = 1.02;
     u.onend = () => { if (state.introSeg === segIdx) state.introVoiceDone = true; };
     u.onerror = () => { if (state.introSeg === segIdx) state.introVoiceDone = true; };
     window.speechSynthesis.speak(u);
-  } catch (e) {
-    state.introVoiceDone = true;
-  }
+  } catch (e) { state.introVoiceDone = true; }
 }
 
-function startIntroMusic() {
+function playShowFanfare(isVictory = false) {
+  if (state.introMuted) return;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!introAudioCtx) introAudioCtx = new AC();
+    if (introAudioCtx.state === "suspended") introAudioCtx.resume();
+    const seq = isVictory ? [523, 659, 784, 1046, 1318] : [392, 523, 659, 784];
+    seq.forEach((f, i) => {
+      const t0 = introAudioCtx.currentTime + i * 0.14;
+      const osc = introAudioCtx.createOscillator(), g = introAudioCtx.createGain();
+      osc.type = "triangle"; osc.frequency.setValueAtTime(f, t0);
+      g.gain.setValueAtTime(0.18, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.55);
+      osc.connect(g); g.connect(introAudioCtx.destination);
+      osc.start(t0); osc.stop(t0 + 0.58);
+    });
+  } catch (e) {}
+}
+
+function startIntroMusic(mode = "folk") {
+  stopIntroAudio();
+  if (mode === "fanfare") playShowFanfare(false);
+  if (mode === "victory") playShowFanfare(true);
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     if (!introAudioCtx) introAudioCtx = new AC();
     if (introAudioCtx.state === "suspended") introAudioCtx.resume();
     introMasterGain = introAudioCtx.createGain();
-    introMasterGain.gain.value = state.introMuted ? 0.0 : 0.11;
+    introMasterGain.gain.value = state.introMuted ? 0.0 : 0.10;
     introMasterGain.connect(introAudioCtx.destination);
 
-    // 五聲音階頻率（C5, D5, E5, G5, A5, C6）
     const penta = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50];
-    const melody = [0, 2, 3, 4, 3, 2, 1, 2, 3, 5, 4, 3, 2, 1, 0, 2];
+    const melody = mode === "victory" ? [0,2,3,5,4,5,3,5] : [0,2,3,4,3,2,1,2,3,5,4,3,2,1,0,2];
     let step = 0;
 
     const playNote = () => {
       if (!state.introActive || !introAudioCtx || !introMasterGain) return;
       const now = introAudioCtx.currentTime;
-      const isTribal = state.introSeg === 2;
-
-      const osc = introAudioCtx.createOscillator();
-      const g = introAudioCtx.createGain();
+      const isTribal = state.act === 2;
+      const osc = introAudioCtx.createOscillator(), g = introAudioCtx.createGain();
       osc.type = isTribal ? "sine" : "triangle";
       osc.frequency.setValueAtTime(penta[melody[step % melody.length]], now);
       g.gain.setValueAtTime(0.001, now);
-      g.gain.exponentialRampToValueAtTime(0.32, now + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.30, now + 0.04);
       g.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
       osc.connect(g); g.connect(introMasterGain);
       osc.start(now); osc.stop(now + 0.6);
-
       if (isTribal || step % 2 === 0) {
-        const drum = introAudioCtx.createOscillator();
-        const dg = introAudioCtx.createGain();
+        const drum = introAudioCtx.createOscillator(), dg = introAudioCtx.createGain();
         drum.type = "sine";
         drum.frequency.setValueAtTime(isTribal ? 125 : 95, now);
         drum.frequency.exponentialRampToValueAtTime(48, now + 0.18);
-        dg.gain.setValueAtTime(isTribal ? 0.50 : 0.20, now);
+        dg.gain.setValueAtTime(isTribal ? 0.48 : 0.18, now);
         dg.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
         drum.connect(dg); dg.connect(introMasterGain);
         drum.start(now); drum.stop(now + 0.24);
@@ -2524,32 +2638,29 @@ function startIntroMusic() {
 }
 
 function enterIntroSegment(idx) {
-  if (idx >= INTRO_SEGMENTS.length) {
-    finishIntroToAct1();
-    return;
-  }
+  const cs = CUTSCENES[state.cutsceneId] || CUTSCENES.opening;
+  if (idx >= cs.segments.length) { finishCutscene(); return; }
   state.introSeg = idx;
   state.introSegElapsed = 0;
-  const seg = INTRO_SEGMENTS[idx];
+  const seg = cs.segments[idx];
   document.getElementById("intro-kicker").textContent = seg.kicker;
   document.getElementById("intro-subtitle").textContent = seg.text;
   state.targetSky = seg.sky;
   state.targetTint = seg.tint;
-  state.skyTheme = idx === 2 ? "sky_sunny" : (idx === 1 ? "sky_dusk" : "sky_fest_night");
+  state.skyTheme = seg.skyTheme;
   if (seg.scene === 2) { state.act = 2; buildAct2Scene(); }
+  else if (seg.scene === 3) { state.act = 3; buildAct3Scene(); }
   else { state.act = 1; buildAct1Scene(); }
-  if (idx === INTRO_SEGMENTS.length - 1) {
-    document.getElementById("intro-overlay").classList.add("retreat");
-  }
+  if (seg.retreat) document.getElementById("intro-overlay").classList.add("retreat");
   speakIntroLine(seg.text, idx);
 }
 
-function startIntroAnimation() {
-  const uid = document.getElementById("student-id-input").value.trim();
-  if (uid) { state.studentId = uid; state.seatLabel = resolveSeatLabel(uid); }
+function playCutscene(id, onDone) {
+  const cs = CUTSCENES[id] || CUTSCENES.opening;
   document.getElementById("launch-screen").classList.add("hidden");
   document.getElementById("hud").style.display = "none";
   document.getElementById("story-dock").style.display = "none";
+  document.getElementById("flashback-vignette").classList.remove("on");
 
   const ov = document.getElementById("intro-overlay");
   ov.classList.remove("retreat");
@@ -2559,66 +2670,40 @@ function startIntroAnimation() {
   state.started = true;
   state.paused = false;
   state.introActive = true;
+  state.cutsceneId = id;
+  state.cutsceneOnDone = onDone;
   state.introTime = 0;
   state.introSeg = -1;
   state.introSegElapsed = 0;
   state.introVoiceDone = false;
-  state.act = 1;
-  buildAct1Scene();
-  startIntroMusic();
+  startIntroMusic(cs.music);
   enterIntroSegment(0);
 }
 
+function startIntroAnimation() {
+  const uid = document.getElementById("student-id-input").value.trim();
+  if (uid) { state.studentId = uid; state.seatLabel = resolveSeatLabel(uid); }
+  playCutscene("opening", () => startAct1());
+}
+
 function updateIntroTimeline(dt) {
+  const cs = CUTSCENES[state.cutsceneId] || CUTSCENES.opening;
   state.introTime += dt;
   state.introSegElapsed += dt;
   const idx = state.introSeg;
-  if (idx < 0 || idx >= INTRO_SEGMENTS.length) return;
-  const seg = INTRO_SEGMENTS[idx];
+  if (idx < 0 || idx >= cs.segments.length) return;
+  const seg = cs.segments[idx];
   const p = Math.min(1, state.introSegElapsed / seg.minDur);
 
-  // 進度條平滑推進（每段佔 25%）
-  const pct = ((idx + p * 0.96) / INTRO_SEGMENTS.length) * 100;
+  const pct = ((idx + p * 0.96) / cs.segments.length) * 100;
   document.getElementById("intro-progress-fill").style.width = Math.min(100, pct) + "%";
 
-  // 空拍運鏡曲線（隨該段自然延展，絕不僵住）
-  const se = state.introSegElapsed;
-  if (idx === 0) {
-    const a = -0.35 + se * 0.14;
-    state.cam.x = Math.sin(a) * 14.5;
-    state.cam.z = Math.cos(a) * 14.5;
-    state.cam.y = Math.max(6.2, 8.4 - se * 0.28);
-    state.cam.yaw = a;
-    state.cam.pitch = -0.42;
-  } else if (idx === 1) {
-    const a = 0.30 + se * 0.30;
-    state.cam.x = Math.sin(a) * 11.5;
-    state.cam.z = Math.cos(a) * 11.5;
-    state.cam.y = 4.6 + Math.sin(se * 0.6) * 0.9;
-    state.cam.yaw = a;
-    state.cam.pitch = -0.28;
-  } else if (idx === 2) {
-    const a = -0.8 + se * 0.34;
-    state.cam.x = Math.sin(a) * 13.0;
-    state.cam.z = Math.cos(a) * 13.0;
-    state.cam.y = Math.max(4.4, 6.4 - se * 0.24);
-    state.cam.yaw = a;
-    state.cam.pitch = -0.34;
-  } else {
-    // 最後一段：黑邊退場＋一鏡到底俯衝降落至除夕圓桌
-    const ease = 1 - Math.pow(1 - p, 3);
-    const startC = { x: -2.2, y: 10.2, z: 10.8, yaw: 0.0, pitch: -0.56 };
-    const endC = ACT1_SCENES[0].cam;
-    state.cam.x = startC.x + (endC.x - startC.x) * ease;
-    state.cam.y = startC.y + (endC.y - startC.y) * ease;
-    state.cam.z = startC.z + (endC.z - startC.z) * ease;
-    state.cam.yaw = startC.yaw + (endC.yaw - startC.yaw) * ease;
-    state.cam.pitch = startC.pitch + (endC.pitch - startC.pitch) * ease;
-  }
+  const c = seg.camFn(state.introSegElapsed, p);
+  state.cam.x = c.x; state.cam.y = c.y; state.cam.z = c.z;
+  state.cam.yaw = c.yaw; state.cam.pitch = c.pitch;
 
-  // 等「最短秒數已達 且 旁白確實唸完」或超過安全上限 maxDur，才切下一段！
-  const voiceFinished = state.introVoiceDone || state.introMuted || (window.speechSynthesis && !window.speechSynthesis.speaking && se > 2.2);
-  if ((se >= seg.minDur && voiceFinished) || se >= seg.maxDur) {
+  const voiceFinished = state.introVoiceDone || state.introMuted || (window.speechSynthesis && !window.speechSynthesis.speaking && state.introSegElapsed > 2.2);
+  if ((state.introSegElapsed >= seg.minDur && voiceFinished) || state.introSegElapsed >= seg.maxDur) {
     enterIntroSegment(idx + 1);
   }
 }
@@ -2678,14 +2763,17 @@ function playDragonDrumBeat() {
   } catch (e) {}
 }
 
-function finishIntroToAct1() {
+function finishCutscene() {
   state.introActive = false;
   stopIntroAudio();
   const ov = document.getElementById("intro-overlay");
   ov.classList.remove("active", "retreat");
   document.getElementById("hud").style.display = "flex";
-  startAct1();
+  const cb = state.cutsceneOnDone;
+  state.cutsceneOnDone = null;
+  if (cb) cb(); else startAct1();
 }
+function finishIntroToAct1() { finishCutscene(); }
 
 // =============================================================================
 // 6.8 每幕結尾快問快答複習（時間、目的、原住民族別）＋ 三幕總表
