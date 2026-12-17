@@ -178,6 +178,32 @@
     display: flex; gap: 8px; justify-content: space-between; align-items: center; flex-wrap: wrap;
   }
 
+  /* ===== 開頭引起動機前導影片全螢幕播放器 ===== */
+  #intro-video-overlay {
+    position: fixed; inset: 0; z-index: 65; display: none;
+    flex-direction: column; align-items: center; justify-content: center;
+    background: #04060c; padding: 14px;
+  }
+  #intro-video-overlay.active { display: flex; }
+  .iv-topbar {
+    position: fixed; top: 14px; left: 16px; right: 16px; z-index: 67;
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  }
+  #intro-video {
+    width: min(1180px, 96vw); max-height: 82vh; border-radius: 14px;
+    border: 2px solid rgba(255, 212, 121, 0.55); background: #000;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.85);
+  }
+  #iv-progress-track {
+    position: fixed; bottom: 0; left: 0; right: 0; height: 5px;
+    background: rgba(255, 255, 255, 0.16);
+  }
+  #iv-progress-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #ffd479, #f58b38, #5eead4);
+    transition: width 0.15s linear;
+  }
+
   /* ===== 18 秒電影級 3D 空拍前導動畫遮罩 ===== */
   #intro-overlay {
     position: fixed; inset: 0; z-index: 50; display: none; pointer-events: none;
@@ -405,6 +431,21 @@
 <body>
 <canvas id="glcanvas"></canvas>
 <div id="flashback-vignette"></div>
+
+<!-- 開頭引起動機前導影片全螢幕播放器（播完無縫進入 3D 空拍序曲與第一幕） -->
+<div id="intro-video-overlay">
+  <div class="iv-topbar">
+    <span class="launch-badge" style="margin:0; background:rgba(12,18,32,0.85);">🎬 4-2《傳統的節慶》引起動機前導影片</span>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <button id="iv-mute-btn" class="btn-secondary" style="padding:6px 14px; font-size:13px;">🔊 影片聲音：開</button>
+    </div>
+  </div>
+  <video id="intro-video" src="./intro_video.mp4" playsinline preload="metadata"></video>
+  <div id="iv-status" style="margin-top:10px; font-size:13.5px; color:#ffe5a3; font-weight:700;">
+    🎥 正在播放引起動機前導影片，播完後將自動進入 3D 沉浸式閱讀…
+  </div>
+  <div id="iv-progress-track"><div id="iv-progress-fill"></div></div>
+</div>
 
 <!-- 18 秒電影級 3D 空拍前導動畫層（強制完整播放，無跳過鈕，僅附靜音開關） -->
 <div id="intro-overlay">
@@ -2683,8 +2724,63 @@ function playCutscene(id, onDone) {
 function startIntroAnimation() {
   const uid = document.getElementById("student-id-input").value.trim();
   if (uid) { state.studentId = uid; state.seatLabel = resolveSeatLabel(uid); }
-  playCutscene("opening", () => startAct1());
+  playIntroMotivationVideo();
 }
+
+function playIntroMotivationVideo() {
+  document.getElementById("launch-screen").classList.add("hidden");
+  document.getElementById("hud").style.display = "none";
+  document.getElementById("story-dock").style.display = "none";
+  state.paused = true;
+
+  const ov = document.getElementById("intro-video-overlay");
+  const vid = document.getElementById("intro-video");
+  const fill = document.getElementById("iv-progress-fill");
+  const st = document.getElementById("iv-status");
+  ov.classList.add("active");
+  fill.style.width = "0%";
+  vid.currentTime = 0;
+  vid.muted = state.introMuted;
+  document.getElementById("iv-mute-btn").textContent = vid.muted ? "🔇 影片聲音：關" : "🔊 影片聲音：開";
+  st.textContent = "🎥 正在播放引起動機前導影片，播完後將自動進入 3D 沉浸式閱讀…";
+
+  const finishVideo = () => {
+    vid.onended = null;
+    vid.onerror = null;
+    vid.ontimeupdate = null;
+    try { vid.pause(); } catch (e) {}
+    ov.classList.remove("active");
+    playCutscene("opening", () => startAct1());
+  };
+
+  vid.ontimeupdate = () => {
+    if (vid.duration && vid.duration > 0) {
+      fill.style.width = Math.min(100, (vid.currentTime / vid.duration) * 100) + "%";
+    }
+  };
+  vid.onended = finishVideo;
+  vid.onerror = () => {
+    st.textContent = "⚠️ 前導影片載入失敗，即將直接進入 3D 序曲…";
+    setTimeout(finishVideo, 900);
+  };
+
+  const p = vid.play();
+  if (p && p.catch) {
+    p.catch(() => {
+      // 若瀏覽器阻擋有聲自動播放，改以靜音啟動並提示可點右上開啟聲音
+      vid.muted = true;
+      document.getElementById("iv-mute-btn").textContent = "🔇 點此開啟聲音";
+      vid.play().catch(finishVideo);
+    });
+  }
+}
+
+document.getElementById("iv-mute-btn").onclick = () => {
+  const vid = document.getElementById("intro-video");
+  vid.muted = !vid.muted;
+  state.introMuted = vid.muted;
+  document.getElementById("iv-mute-btn").textContent = vid.muted ? "🔇 影片聲音：關" : "🔊 影片聲音：開";
+};
 
 function updateIntroTimeline(dt) {
   const cs = CUTSCENES[state.cutsceneId] || CUTSCENES.opening;
